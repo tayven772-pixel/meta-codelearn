@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Code2, Command, FolderKanban, Home, Search, Settings, Tag, X } from 'lucide-react';
 import { useLocation } from 'wouter';
-import { lessons } from './data/academy';
+import { languageFor } from './data/academy';
+import { courses, courseHref, courseLessonHref } from './data/courses';
 
 const destinations = [
   { label: 'Explore dashboard', detail: 'Your progress and learning paths', href: '/', keywords: 'home dashboard progress', icon: Home },
-  { label: 'Learning paths', detail: 'Browse coding tracks and lessons', href: '/play', keywords: 'learn courses tracks lessons', icon: BookOpen },
+  { label: 'Language courses', detail: 'Browse independent courses and lessons', href: '/courses', keywords: 'learn courses tracks lessons', icon: BookOpen },
+  { label: 'Project build tracks', detail: 'Games, websites, apps and mods', href: '/play', keywords: 'projects build games apps mods', icon: Code2 },
   { label: 'Code playground', detail: 'Run HTML, CSS, and JavaScript', href: '/playground', keywords: 'editor code run html css javascript', icon: Code2 },
   { label: 'Your projects', detail: 'Create and continue building', href: '/projects', keywords: 'files projects website game app', icon: FolderKanban },
   { label: 'Settings', detail: 'Preferences and account controls', href: '/settings', keywords: 'theme accessibility preferences', icon: Settings },
@@ -50,18 +52,9 @@ export default function GlobalSearch() {
     const pages = destinations
       .filter((item) => !normalized || `${item.label} ${item.detail} ${item.keywords}`.toLowerCase().includes(normalized))
       .map((item) => ({ ...item, key: item.href, group: 'Pages' }));
-    const lessonResults = lessons
-      .filter((lesson) => normalized && `${lesson.title} ${lesson.concept} ${lesson.explanation}`.toLowerCase().includes(normalized))
-      .slice(0, 5)
-      .map((lesson) => ({
-        label: lesson.title,
-        detail: `Lesson · ${lesson.duration} · ${lesson.concept}`,
-        href: `/learn/${lesson.id}`,
-        key: `lesson-${lesson.id}`,
-        group: 'Lessons',
-        icon: BookOpen,
-      }));
-    return [...pages, ...lessonResults].slice(0, 9);
+    const courseResults = courses.filter(course => normalized && `${languageFor(course.languageId).name} ${course.title} ${course.description}`.toLowerCase().includes(normalized)).map(course => ({ label: `${languageFor(course.languageId).name} course`, detail: `${course.lessons.length} lessons and final project`, href: courseHref(course.languageId), key: `course-${course.languageId}`, group: 'Courses', icon: BookOpen }));
+    const lessonResults = courses.flatMap(course => course.lessons.filter(lesson => normalized && `${languageFor(course.languageId).name} ${lesson.title} ${lesson.concept}`.toLowerCase().includes(normalized)).map(lesson => ({ label: `${languageFor(course.languageId).name}: ${lesson.title}`, detail: `Lesson · ${lesson.minutes} min · ${lesson.level}`, href: courseLessonHref(course.languageId, lesson.id), key: `${course.languageId}-${lesson.id}`, group: 'Lessons', icon: BookOpen }))).slice(0,5);
+    return [...pages, ...courseResults, ...lessonResults].slice(0, 9);
   }, [query]);
 
   const goTo = (href: string) => {
