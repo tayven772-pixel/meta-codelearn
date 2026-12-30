@@ -39,6 +39,7 @@ import {
   Star,
   Sun,
   Tag,
+  Trophy,
   Trash2,
   TrendingUp,
   User,
@@ -49,6 +50,9 @@ import {
 import { languageFor, languages, lessonFor, lessons, type LearnerSkillLevel, type Lesson, type Progress } from './data/academy';
 import { getProgressionStats, learnerSkillLevels } from './data/progression';
 import { Typewriter } from './components/Typewriter';
+import { courses, courseFor, courseHref, courseLessonHref, courseFinalHref, totalCourseLessons } from './data/courses';
+import { countCompletedCourseLessons, courseSummary, lessonIsComplete } from './lib/courseProgress';
+import { CoursesCatalog, CourseOverview, IndependentLesson, CourseFinal } from './CoursePages';
 const CodePlaygroundPage = lazy(() => import('./CodePlayground'));
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
 const MetaAIPage = lazy(() => import('./MetaAIPage'));
@@ -288,7 +292,7 @@ const aiPlans: Plan[] = [
     description: 'Learn, try the agent, and keep a few active projects.',
     bestFor: 'Trying Meta out and learning the foundations.',
     features: [
-      `All ${lessons.length} foundation lessons with quizzes`,
+      `All ${totalCourseLessons} independent course lessons and final challenges`,
       'All 7 Lesson Play build tracks',
       '40 AI credits every month',
       'Up to 3 active projects',
@@ -550,7 +554,7 @@ function useProgress() {
 
 const NAV_LINKS = [
   { href: '/', label: 'Explore', icon: Compass },
-  { href: '/play', label: 'Lessons', icon: BookOpen },
+  { href: '/courses', label: 'Lessons', icon: BookOpen },
   { href: '/playground', label: 'Playground', icon: Code2 },
   { href: '/projects', label: 'Projects', icon: FolderKanban },
   { href: '/settings', label: 'Settings', icon: Settings },
@@ -564,7 +568,7 @@ function Header({ progressCount }: { progressCount: number }) {
   const [authChecked, setAuthChecked] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
-  const completion = Math.round((progressCount / lessons.length) * 100);
+  const completion = Math.round((progressCount / totalCourseLessons) * 100);
 
   useEffect(() => { setMenuOpen(false); }, [location]);
 
@@ -648,9 +652,9 @@ function Header({ progressCount }: { progressCount: number }) {
       </nav>
 
       <div className="top-actions">
-        <span className="top-progress" data-testid="status-lessons-completed" title={`${progressCount} of ${lessons.length} lessons complete`}>
+        <span className="top-progress" data-testid="status-lessons-completed" title={`${progressCount} of ${totalCourseLessons} course lessons complete`}>
           <span className="progress-dot" />
-          <span className="top-progress-text">{progressCount} / {lessons.length} lessons</span>
+          <span className="top-progress-text">{progressCount} / {totalCourseLessons} lessons</span>
           <span className="top-progress-track" aria-hidden="true"><span className="top-progress-fill" style={{ width: `${completion}%` }} /></span>
         </span>
         <GlobalSearch />
@@ -714,12 +718,12 @@ function AppShell({ children, showBottomNav = true, showHeader = true }: { child
   const [location] = useLocation();
   const isActiveDestination = (href: string) => {
     if (href === '/') return location === '/';
-    if (href === '/play') return location.startsWith('/play') || location.startsWith('/learn');
+    if (href === '/courses') return location.startsWith('/courses') || location.startsWith('/learn') || location === '/play' || location.startsWith('/play/');
     return location === href || location.startsWith(`${href}/`);
   };
   return (
     <div className="app-shell">
-      {showHeader && <Header progressCount={progress.completedLessonIds.length} />}
+      {showHeader && <Header progressCount={countCompletedCourseLessons(courses, progress)} />}
       {children}
       {showBottomNav && (
         <nav className="bottom-workspace-nav" aria-label="Main navigation">
@@ -727,7 +731,7 @@ function AppShell({ children, showBottomNav = true, showHeader = true }: { child
             <Compass aria-hidden="true" />
             <span>Explore</span>
           </Link>
-          <Link href="/play" className={`bottom-workspace-button${isActiveDestination('/play') ? ' active' : ''}`} aria-current={isActiveDestination('/play') ? 'page' : undefined} aria-label="Lessons" data-testid="button-lessons">
+          <Link href="/courses" className={`bottom-workspace-button${isActiveDestination('/courses') ? ' active' : ''}`} aria-current={isActiveDestination('/courses') ? 'page' : undefined} aria-label="Lessons" data-testid="button-lessons">
             <BookOpen aria-hidden="true" />
             <span>Lessons</span>
           </Link>
@@ -763,11 +767,15 @@ function HomePage() {
       return matchesSearch && matchesCategory && matchesLevel;
     });
   }, [search, category, level]);
-  const completedLessonIds = new Set(progress.completedLessonIds);
-  const completedCount = lessons.filter((lesson) => completedLessonIds.has(lesson.id)).length;
-  const nextLesson = lessons.find((lesson) => !completedLessonIds.has(lesson.id));
-  const nextLessonIndex = nextLesson ? lessons.findIndex((lesson) => lesson.id === nextLesson.id) : -1;
-  const completion = Math.min(100, (completedCount / lessons.length) * 100);
+  const preferredLanguage = (() => { try { return localStorage.getItem(LANGUAGE_KEY) ?? 'python'; } catch { return 'python'; } })();
+  const currentCourse = courseFor(preferredLanguage) ?? courses[0];
+  const courseStatus = courseSummary(progress, currentCourse);
+  const completedCount = countCompletedCourseLessons(courses, progress);
+  const nextLesson = courseStatus.nextLesson;
+  const nextLessonIndex = nextLesson ? currentCourse.lessons.indexOf(nextLesson) : -1;
+  const completion = Math.min(100, (completedCount / totalCourseLessons) * 100);
+  const graduated = courses.filter(course => courseSummary(progress, course).complete).length;
+  const nextUrl = nextLesson ? courseLessonHref(currentCourse.languageId, nextLesson.id) : courseFinalHref(currentCourse.languageId);
   const resetLanguageFilters = () => {
     setSearch('');
     setCategory('All paths');
@@ -790,14 +798,14 @@ function HomePage() {
                 </span>
               </span>
             </p>
-            <p className="hero-copy">Programming makes more sense when you can see the same idea in different languages. Start with the shared foundations, then follow the syntax wherever your curiosity goes.</p>
+            <p className="hero-copy">Pick a programming language and learn it on its own path. Build real skills one lesson at a time, then put them all together in a final playground challenge.</p>
             <div className="hero-actions">
               <Link
-                href={nextLesson ? `/learn/${nextLesson.id}` : '/play'}
+                href={courseStatus.completed > 0 ? nextUrl : '/courses'}
                 className="button-primary"
                 data-testid="button-start-learning"
               >
-                {nextLesson ? (completedCount > 0 ? 'Continue learning' : 'Start learning') : 'Explore build tracks'}
+                {courseStatus.completed > 0 ? (nextLesson ? 'Continue learning' : 'Final challenge') : 'Choose a course'}
                 <ArrowRight aria-hidden="true" />
               </Link>
               <Link href="/pricing" className="button-ghost" data-testid="link-hero-pricing">See plans &amp; pricing <Tag aria-hidden="true" /></Link>
@@ -807,19 +815,19 @@ function HomePage() {
               {nextLesson ? (
                 <>
                   <span className="progress-dot" aria-hidden="true" />
-                  <span>{completedCount > 0 ? 'Up next' : 'Your first step'} · <strong>Lesson {String(nextLessonIndex + 1).padStart(2, '0')}: {nextLesson.title}</strong> · {completedCount} of {lessons.length} complete
+                  <span>{courseStatus.completed > 0 ? 'Up next' : 'Your first step'} · <strong>{languageFor(currentCourse.languageId).name} lesson {String(nextLessonIndex + 1).padStart(2, '0')}: {nextLesson.title}</strong> · {courseStatus.completed} of {courseStatus.total} complete
                 </span>
                 </>
               ) : (
                 <>
                   <CheckCircle2 aria-hidden="true" />
-                  <span><strong>Foundation complete.</strong> You finished all {lessons.length} lessons. Ready to build something?</span>
+                  <span><strong>{languageFor(currentCourse.languageId).name} lessons complete.</strong> Ready for your final playground challenge?</span>
                 </>
               )}
             </p>
             <ul className="hero-trust">
               <li><Check aria-hidden="true" /> Free lessons, no card required</li>
-              <li><Check aria-hidden="true" /> 12 language paths &amp; 7 build tracks</li>
+              <li><Check aria-hidden="true" /> 12 separate courses &amp; 7 build tracks</li>
               <li><Check aria-hidden="true" /> AI plans from $4.99/month</li>
             </ul>
           </div>
@@ -844,15 +852,15 @@ function HomePage() {
           <div className="momentum-intro">
             <p className="section-kicker">Your learning dashboard</p>
             <h2 id="momentum-heading">Small steps. <em>Real progress.</em></h2>
-            <p>Keep your momentum going. Every completed foundation lesson adds 25 XP and unlocks milestones.</p>
-            <div className="momentum-progress-copy"><span>{completedCount} of {lessons.length} lessons</span><strong>{Math.round(completion)}%</strong></div>
+            <p>Keep your momentum going. Pass a course lesson’s exercise and checkpoint to earn XP and unlock milestones.</p>
+            <div className="momentum-progress-copy"><span>{completedCount} of {totalCourseLessons} course lessons</span><strong>{Math.round(completion)}%</strong></div>
             <div className="momentum-progress-track" role="progressbar" aria-label="Lesson completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(completion)}><span style={{ width: `${completion}%` }} /></div>
           </div>
           <div className="momentum-stats">
-            <article className="momentum-xp-card"><span className="momentum-stat-icon"><Zap aria-hidden="true" /></span><span className="momentum-stat-label">Total XP</span><strong>{completedCount * 25}</strong><small>Earned from lessons</small></article>
+            <article className="momentum-xp-card"><span className="momentum-stat-icon"><Zap aria-hidden="true" /></span><span className="momentum-stat-label">Total XP</span><strong>{getProgressionStats(progress).xp}</strong><small>Earned from lessons</small></article>
             <article className={completedCount >= 1 ? 'momentum-badge unlocked' : 'momentum-badge'}><span className="momentum-badge-icon"><Star aria-hidden="true" /></span><strong>First step</strong><small>{completedCount >= 1 ? 'Unlocked · First lesson complete' : 'Complete one lesson to unlock'}</small></article>
             <article className={completedCount >= 5 ? 'momentum-badge unlocked' : 'momentum-badge'}><span className="momentum-badge-icon"><Zap aria-hidden="true" /></span><strong>Momentum</strong><small>{completedCount >= 5 ? 'Unlocked · Five lessons complete' : `${Math.max(0, 5 - completedCount)} more lesson${5 - completedCount === 1 ? '' : 's'} to unlock`}</small></article>
-            <article className={completedCount >= lessons.length ? 'momentum-badge unlocked' : 'momentum-badge'}><span className="momentum-badge-icon"><CheckCircle2 aria-hidden="true" /></span><strong>Foundation graduate</strong><small>{completedCount >= lessons.length ? 'Unlocked · Foundation complete' : 'Finish every foundation lesson'}</small></article>
+            <article className={graduated > 0 ? 'momentum-badge unlocked' : 'momentum-badge'}><span className="momentum-badge-icon"><CheckCircle2 aria-hidden="true" /></span><strong>Course graduate</strong><small>{graduated > 0 ? `${graduated} of ${courses.length} courses graduated` : 'Finish a course and pass its final challenge'}</small></article>
           </div>
           <Link href="/playground" className="momentum-playground-link"><Code2 aria-hidden="true" /><span><strong>Ready to build something?</strong><small>Try your ideas in the interactive code playground.</small></span><ArrowRight aria-hidden="true" /></Link>
         </section>
@@ -864,7 +872,7 @@ function HomePage() {
             <div>
               <p className="section-kicker">The language library / 01—12</p>
               <h2 id="library-heading">Pick a path to explore.</h2>
-              <p className="section-sub">One shared foundation, expressed in the language you want to learn.</p>
+              <p className="section-sub">Each language has its own progressive curriculum and a final project. Choose the one you want to master.</p>
             </div>
             <div className="catalog-tools">
               <label className="search-wrap">
@@ -896,11 +904,11 @@ function HomePage() {
           <div className="language-grid" data-testid="list-language-catalog" aria-live="polite">
             {filtered.map((language, index) => (
               <Link
-                href="/learn/output"
+                href={courseHref(language.id)}
                 key={language.id}
                 className="language-card"
                 style={{ animationDelay: `${Math.min(index, 8) * 35}ms`, '--tile-color': tileHue(language.id) } as CSSProperties}
-                onClick={() => localStorage.setItem(LANGUAGE_KEY, language.id)}
+                onClick={() => { try { localStorage.setItem(LANGUAGE_KEY, language.id); } catch { /* storage unavailable */ } }}
                 data-testid={`card-language-${language.id}`}
                 aria-label={`Start learning in ${language.name}`}
               >
@@ -910,8 +918,8 @@ function HomePage() {
                 </span>
                 <span className="language-description">{language.description}</span>
                 <span className="language-meta">
-                  <span className="level-label">{language.level}</span>
-                  <code className="mini-code">{language.sampleCode}</code>
+                  <span className="level-label">{courseFor(language.id)?.lessons.length ?? 15} lessons</span>
+                  <code className="mini-code">{courseSummary(progress, courseFor(language.id) ?? currentCourse).completed} passed · Final challenge</code>
                 </span>
               </Link>
             ))}
@@ -924,7 +932,7 @@ function HomePage() {
           </div>
           <div className="library-note" data-testid="text-growing-library">
             <Compass aria-hidden="true" />
-            <span><strong>These are twelve good places to begin, not the whole map.</strong> Meta teaches the foundations shared across programming and keeps adding new language paths as the library grows.</span>
+            <span><strong>These are twelve good places to begin, not the whole map.</strong> Explore beginner, intermediate and advanced levels in each language, with separate progress and test cases.</span>
           </div>
         </section>
 
@@ -934,26 +942,28 @@ function HomePage() {
 
         <section className="pathway" id="learning-path" aria-labelledby="path-heading">
           <div className="pathway-intro">
-            <p className="section-kicker">Your learning path · {lessons.length} lessons</p>
+            <p className="section-kicker">Your {languageFor(currentCourse.languageId).name} path · {courseStatus.total} lessons</p>
             <h2 id="path-heading">A little progress<br />adds up.</h2>
-            <p>Short, guided lessons make the big ideas feel small enough to try. No setup, no pressure — just one useful concept at a time.</p>
+            <p>Learn one distinct topic at a time, work through harder checkpoints, and complete the final project. You can switch to another language at any time.</p>
             <div className="path-progress" data-testid="status-path-progress">
-              <span>{completedCount} of {lessons.length} complete</span>
-              <span className="progress-track" aria-hidden="true"><span className="progress-fill" style={{ width: `${completion}%` }} /></span>
+              <span>{courseStatus.completed} of {courseStatus.total} complete</span>
+              <span className="progress-track" aria-hidden="true"><span className="progress-fill" style={{ width: `${courseStatus.completed / courseStatus.total * 100}%` }} /></span>
             </div>
           </div>
           <div className="lesson-list">
-            {lessons.map((lesson, index) => {
-              const done = completedLessonIds.has(lesson.id);
+            {currentCourse.lessons.map((lesson, index) => {
+              const done = lessonIsComplete(progress, currentCourse.languageId, lesson.id);
               const isNext = nextLesson?.id === lesson.id;
               return (
-                <Link href={`/learn/${lesson.id}`} className={`lesson-link${done ? ' done' : ''}${isNext ? ' next-up' : ''}`} key={lesson.id} data-testid={`link-lesson-${lesson.id}`}>
+                <Link href={courseLessonHref(currentCourse.languageId, lesson.id)} className={`lesson-link${done ? ' done' : ''}${isNext ? ' next-up' : ''}`} key={lesson.id} data-testid={`link-lesson-${lesson.id}`}>
                   <span className="lesson-index">{done ? <Check aria-label="Complete" /> : String(index + 1).padStart(2, '0')}</span>
-                  <span className="lesson-link-text"><strong>{lesson.title}</strong><small>{lesson.concept} · {lesson.duration}{isNext ? ' · UP NEXT' : ''}</small></span>
+                  <span className="lesson-link-text"><strong>{lesson.title}</strong><small>{lesson.concept} · {lesson.level} · {lesson.minutes} min{isNext ? ' · UP NEXT' : ''}</small></span>
                   <ArrowRight aria-hidden="true" />
                 </Link>
               );
             })}
+            <Link href={courseFinalHref(currentCourse.languageId)} className="lesson-link"><span className="lesson-index"><Trophy aria-hidden="true" /></span><span className="lesson-link-text"><strong>{currentCourse.capstone.title}</strong><small>Final playground challenge · Combine your skills</small></span><ArrowRight aria-hidden="true" /></Link>
+            <Link href="/courses" className="button-secondary">Browse all 12 courses <ArrowRight aria-hidden="true" /></Link>
           </div>
         </section>
         <ProgressionSection progress={progress} onSkillLevelChange={setSkillLevel} />
@@ -970,7 +980,7 @@ function HomePage() {
               <h3>Learn</h3>
               <Link href="/play">Lesson Play</Link>
               <a href="/#language-library">Language library</a>
-              <a href="/#learning-path">Foundation lessons</a>
+              <Link href="/courses">Language courses</Link>
               <Link href="/projects">Projects</Link>
             </nav>
             <nav className="footer-col" aria-label="Account">
@@ -1091,7 +1101,7 @@ function PlayPage() {
               ) : (
                 <>
                   <a href="#play-tracks" className="button-primary">Explore learning paths <ArrowRight aria-hidden="true" /></a>
-                  <Link href="/#learning-path" className="text-link">Foundation lessons <ArrowRight aria-hidden="true" /></Link>
+                  <Link href="/courses" className="text-link">Language courses <ArrowRight aria-hidden="true" /></Link>
                 </>
               )}
               <Link href="/playground" className="button-ghost"><Code2 aria-hidden="true" /> Open code playground</Link>
@@ -1156,7 +1166,7 @@ function PlayPage() {
                   </div>
                 ))}
               </div>
-              <Link href="/learn/output" className="button-primary">Start with the coding foundation <ArrowRight aria-hidden="true" /></Link>
+              <Link href="/courses" className="button-primary">Start a language course <ArrowRight aria-hidden="true" /></Link>
             </article>
             <aside className="play-track-sidebar">
               <p className="sidebar-title"><span>Code and purpose</span></p>
@@ -2626,7 +2636,8 @@ function PricingTeaser() {
 }
 
 const PLAN_MATRIX: { label: string; free: string | boolean; builder: string | boolean; pro: string | boolean; highlight?: boolean }[] = [
-  { label: 'Foundation lessons & quizzes', free: `All ${lessons.length}`, builder: `All ${lessons.length}`, pro: `All ${lessons.length}` },
+  { label: 'Language course lessons & quizzes', free: `All ${totalCourseLessons}`, builder: `All ${totalCourseLessons}`, pro: `All ${totalCourseLessons}` },
+  { label: 'Final playground challenges', free: 'All 12', builder: 'All 12', pro: 'All 12' },
   { label: 'Lesson Play build tracks', free: 'All 7', builder: 'All 7', pro: 'All 7' },
   { label: 'AI credits per month', free: '40', builder: '500', pro: '2,000', highlight: true },
   { label: 'Active projects', free: '3', builder: '25', pro: 'Unlimited' },
@@ -4450,6 +4461,32 @@ function RouteLoading() {
   return <div className="route-loading" role="status" aria-live="polite">Loading Meta Code…</div>;
 }
 
+function CourseCatalogRoute() {
+  const { progress } = useProgress();
+  return <AppShell><CoursesCatalog progress={progress} /></AppShell>;
+}
+function CourseOverviewRoute() {
+  const { languageId } = useParams<{ languageId: string }>();
+  const course = courseFor(languageId);
+  const { progress } = useProgress();
+  useEffect(() => { if (course) { try { localStorage.setItem(LANGUAGE_KEY, course.languageId); } catch { /* unavailable */ } } }, [course]);
+  return course ? <AppShell><CourseOverview course={course} progress={progress} /></AppShell> : <NotFound />;
+}
+function CourseLessonRoute() {
+  const { languageId, lessonId } = useParams<{ languageId: string; lessonId: string }>();
+  const course = courseFor(languageId), lesson = course?.lessons.find(item => item.id === lessonId);
+  const progress = useProgress();
+  useEffect(() => { if (course) { try { localStorage.setItem(LANGUAGE_KEY, course.languageId); } catch { /* unavailable */ } } }, [course]);
+  return course && lesson ? <AppShell><IndependentLesson key={`${currentAccountScope()}:${languageId}:${lessonId}`} course={course} lesson={lesson} {...progress} /></AppShell> : <NotFound />;
+}
+function CourseFinalRoute() {
+  const { languageId } = useParams<{ languageId: string }>();
+  const course = courseFor(languageId);
+  const progress = useProgress();
+  const accountScope = currentAccountScope();
+  return course ? <AppShell><CourseFinal key={`${accountScope}:${languageId}`} accountScope={accountScope} course={course} {...progress} /></AppShell> : <NotFound />;
+}
+
 function MainRoutes() {
   return (
     <Suspense fallback={<RouteLoading />}>
@@ -4459,6 +4496,10 @@ function MainRoutes() {
       <Route path="/ai" component={() => <ProtectedRoute><MetaAIPage /></ProtectedRoute>} />
       <Route path="/bot-control" component={BotControlPage} />
       <Route path="/user-portal" component={() => <ProtectedRoute><UserPortal /></ProtectedRoute>} />
+      <Route path="/courses" component={CourseCatalogRoute} />
+      <Route path="/courses/:languageId/lesson/:lessonId" component={() => <ProtectedRoute><CourseLessonRoute /></ProtectedRoute>} />
+      <Route path="/courses/:languageId/final" component={() => <ProtectedRoute><CourseFinalRoute /></ProtectedRoute>} />
+      <Route path="/courses/:languageId" component={CourseOverviewRoute} />
       <Route path="/learn/:lessonId" component={() => <ProtectedRoute><LessonPage /></ProtectedRoute>} />
       <Route path="/play" component={() => <ProtectedRoute><PlayPage /></ProtectedRoute>} />
       <Route path="/play/:track" component={() => <ProtectedRoute><PlayPage /></ProtectedRoute>} />

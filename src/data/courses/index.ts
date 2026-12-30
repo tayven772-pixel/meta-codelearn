@@ -1,0 +1,20 @@
+import { pythonCourse } from './python';
+import { javascriptCourse } from './javascript';
+import { typescriptCourse } from './typescript';
+import { htmlCssCourse } from './html-css';
+import { javaCourse } from './java';
+import { cCourse } from './c';
+import { cppCourse } from './cpp';
+import { csharpCourse } from './csharp';
+import { goCourse } from './go';
+import { rustCourse } from './rust';
+import { sqlCourse } from './sql';
+import { rubyCourse } from './ruby';
+import type { Course } from './types';
+
+export const courses: Course[] = [pythonCourse, javascriptCourse, typescriptCourse, htmlCssCourse, javaCourse, cCourse, cppCourse, csharpCourse, goCourse, rustCourse, sqlCourse, rubyCourse];
+export const totalCourseLessons = courses.reduce((total, course) => total + course.lessons.length, 0);
+export const courseFor = (languageId: string | undefined) => courses.find(course => course.languageId === languageId);
+export const courseHref = (languageId: string) => `/courses/${languageId}`;
+export const courseLessonHref = (languageId: string, lessonId: string) => `${courseHref(languageId)}/lesson/${lessonId}`;
+export const courseFinalHref = (languageId: string) => `${courseHref(languageId)}/final`;

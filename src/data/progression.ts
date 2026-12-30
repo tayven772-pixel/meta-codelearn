@@ -1,4 +1,6 @@
 import { lessons, type LearnerSkillLevel, type Progress } from './academy';
+import { courses } from './courses';
+import { countCompletedCourseLessons } from '../lib/courseProgress';
 
 export const learnerSkillLevels: {
   id: LearnerSkillLevel;
@@ -41,14 +43,15 @@ export const milestoneRewards = [
   {
     id: 'trailblazer',
     title: 'Trailblazer',
-    description: `Complete all ${lessons.length} foundation lessons.`,
+    description: `Complete ${lessons.length} lessons across the academy.`,
     lessonsRequired: lessons.length,
     xpReward: 150,
   },
 ];
 
 export function getProgressionStats(progress: Progress) {
-  const completedLessonCount = new Set(progress.completedLessonIds).size;
+  const legacyCompleted = new Set(progress.completedLessonIds.filter(id => lessons.some(lesson => lesson.id === id))).size;
+  const completedLessonCount = legacyCompleted + countCompletedCourseLessons(courses, progress);
   const rewards = milestoneRewards.map((reward) => ({
     ...reward,
     progress: Math.min(completedLessonCount, reward.lessonsRequired),
