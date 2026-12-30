@@ -314,7 +314,7 @@ export function validateServerTemplate(template) {
             prompt.options.some(option => !isPlainObject(option) || typeof option.title !== 'string' || !option.title.trim() || option.title.length > 50 ||
               (option.description !== undefined && (typeof option.description !== 'string' || option.description.length > 100)) ||
               (option.role !== undefined && (typeof option.role !== 'string' || !option.role.trim() || option.role.length > 100)) ||
-              (option.channels !== undefined && (!Array.isArray(option.channels) || option.channels.some(channel => typeof channel !== 'string' || !channel.trim() || channel.length > 100))))))) {
+              (option.channels !== undefined && (!Array.isArray(option.channels) || option.channels.some(channel => typeof channel !== 'string' || !channel.trim() || channel.length > 100)))))))) {
       throw new Error('onboarding must contain enabled, default_channel_names, and valid prompts/options (up to 5 prompts).');
     }
     const onboardingChannels = new Set(template.categories.flatMap(group => group.channels.map(channel => normalizeChannelName(channel[1]))));

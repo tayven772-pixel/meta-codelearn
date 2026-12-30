@@ -88,3 +88,18 @@ test('rejects an unsafe autopartner threshold', () => {
   template.settings.autopartner.minimumMembers = 0;
   assert.throws(() => validateServerTemplate(template), /minimumMembers/);
 });
+
+test('validates onboarding option channel arrays and keeps valid options', () => {
+  const template = validTemplate();
+  template.onboarding = {
+    enabled: false,
+    default_channel_names: ['welcome', 'rules'],
+    prompts: [{ title: 'Choose a topic', type: 'single_choice', options: [
+      { title: 'Start here', channels: ['welcome'] },
+      { title: 'Rules', channels: ['rules'] }
+    ] }]
+  };
+  assert.doesNotThrow(() => validateServerTemplate(template));
+  template.onboarding.prompts[0].options[1].channels = [''];
+  assert.throws(() => validateServerTemplate(template), /valid prompts\/options/);
+});
