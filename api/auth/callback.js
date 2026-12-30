@@ -2,13 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSession, setCookie, clearCookie, STATE_COOKIE } from '../../lib/discord-auth.js';
+import { appOrigin, noStore, readUniqueCookie, safeReturnPath } from '../../lib/auth-http.js';
+import { discordConfigured } from '../../lib/discord-session-routes.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-
-function cookieValue(req, name) {
-  const item = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(name + '='));
-  return item ? decodeURIComponent(item.slice(name.length + 1)) : '';
-}
 
 function botConfig(name) {
   if (process.env[name]) return process.env[name];
@@ -54,16 +51,18 @@ async function joinConfiguredGuild(userId, accessToken) {
 }
 
 export default async function handler(req, res) {
+  noStore(res);
   if (req.method !== 'GET') return res.status(405).send('Method not allowed');
   const { code, state, error } = req.query || {};
-  const expected = cookieValue(req, STATE_COOKIE);
+  const expected = readUniqueCookie(req, STATE_COOKIE);
   clearCookie(res, STATE_COOKIE);
   if (error) return res.redirect(302, '/account?discord=cancelled');
-  if (!code || !state || !expected || state !== expected) return res.status(400).send('Discord sign-in state check failed. Please try again.');
+  if (typeof code !== 'string' || !code || typeof state !== 'string' || !expected || state !== expected) return res.status(400).send('Discord sign-in state check failed. Please try again.');
   const clientId = process.env.DISCORD_CLIENT_ID;
   const clientSecret = process.env.DISCORD_CLIENT_SECRET;
-  const redirectUri = process.env.DISCORD_REDIRECT_URI || `${process.env.APP_URL || 'https://' + req.headers.host}/api/auth/callback`;
-  if (!clientId || !clientSecret) return res.status(503).send('Discord sign-in is not configured on the server.');
+  const origin = appOrigin();
+  const redirectUri = process.env.DISCORD_REDIRECT_URI || origin + '/api/auth/callback';
+  if (!discordConfigured()) return res.status(503).send('Discord sign-in is not configured on the server.');
   try {
     const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
       method: 'POST',
@@ -79,12 +78,12 @@ export default async function handler(req, res) {
       return res.status(403).send('Discord did not provide a verified email. Please check your Discord account settings and try again.');
     }
 
-    const returnCookie = cookieValue(req, 'meta_discord_return');
+    const returnCookie = readUniqueCookie(req, 'meta_discord_return');
     clearCookie(res, 'meta_discord_return');
     let returnTo = '/account?discord=connected';
     try {
       const requested = decodeURIComponent(returnCookie || '');
-      if (requested.startsWith('/') && !requested.startsWith('//')) returnTo = requested;
+      returnTo = safeReturnPath(requested, origin, returnTo);
     } catch {}
 
     let joinResult;
@@ -97,7 +96,7 @@ export default async function handler(req, res) {
     const status = joinResult.joined ? 'joined' : joinResult.reason === 'not_configured' ? 'join_setup_needed' : 'join_failed';
     return res.redirect(302, withStatus(returnTo, status));
   } catch (error) {
-    console.error('Discord OAuth callback failed:', error);
+    console.error('Discord OAuth callback failed.');
     return res.status(502).send('Discord sign-in is temporarily unavailable.');
   }
 }

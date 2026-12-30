@@ -53,6 +53,12 @@ import { Typewriter } from './components/Typewriter';
 import { courses, courseFor, courseHref, courseLessonHref, courseFinalHref, totalCourseLessons } from './data/courses';
 import { countCompletedCourseLessons, courseSummary, lessonIsComplete } from './lib/courseProgress';
 import { CoursesCatalog, CourseOverview, IndependentLesson, CourseFinal } from './CoursePages';
+import { discordUser as readDiscordUser, firebaseUser as readFirebaseUser, logoutServerSessions, currentAccountScope, setAccountScope, ACCOUNT_SCOPE_EVENT, safeDestination, type DiscordUser, type FirebaseUser } from './auth-session';
+import {
+  AuthFlowError, authErrorMessage, checkAuthOptions, registerEmail, resendEmailVerification,
+  resetPassword, signInEmail, signInGoogle, verifyEmailAction, fetchFirebaseSession, clearFirebaseClient, observeFirebaseAuth, FIREBASE_AUTH_EVENT,
+} from './firebase-client';
+
 const CodePlaygroundPage = lazy(() => import('./CodePlayground'));
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
 const MetaAIPage = lazy(() => import('./MetaAIPage'));
@@ -210,15 +216,11 @@ async function readCoachResponse(response: Response): Promise<CoachResponse> {
 }
 
 const PROJECTS_KEY = 'meta-projects-v2';
-const ACTIVE_ACCOUNT_KEY = 'meta-active-account-v1';
-const ACCOUNT_SCOPE_EVENT = 'meta-account-scope-change';
-
-function currentAccountScope(): string {
-  try {
-    return localStorage.getItem(ACTIVE_ACCOUNT_KEY) || 'guest';
-  } catch {
-    return 'guest';
-  }
+async function logoutAll() {
+  // Clear the SDK credential, not merely the legacy browser cookie.
+  setAccountScope(null);
+  const outcomes = await Promise.allSettled([clearFirebaseClient(), logoutServerSessions()]);
+  if (outcomes.some(result => result.status === 'rejected')) throw new Error('Could not sign out completely.');
 }
 
 function projectsStorageKey(): string {
@@ -377,32 +379,37 @@ function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let generation = 0;
     async function resolveAccountScope() {
+      const request = ++generation;
       const [emailScope, discordScope] = await Promise.all([
-        fetch('/api/auth/me', { credentials: 'same-origin' })
+        fetchFirebaseSession()
           .then(async response => {
             if (!response.ok) return null;
             const data = await response.json().catch(() => ({}));
-            return data?.user?.id != null ? `email-${String(data.user.id)}` : null;
+            const user = readFirebaseUser(data);
+            return user ? `email-${user.id}` : null;
           }).catch(() => null),
         fetch('/api/auth/discord/me', { credentials: 'same-origin' })
           .then(async response => {
             if (!response.ok) return null;
             const data = await response.json().catch(() => ({}));
-            return data?.authenticated && data?.user?.id != null ? `discord-${String(data.user.id)}` : null;
+            const user = readDiscordUser(data);
+            return user ? `discord-${user.id}` : null;
           }).catch(() => null),
       ]);
-      if (!active) return;
+      if (!active || request !== generation) return;
       const nextScope = emailScope || discordScope || 'guest';
-      const previousScope = currentAccountScope();
-      try {
-        if (nextScope === 'guest') localStorage.removeItem(ACTIVE_ACCOUNT_KEY);
-        else localStorage.setItem(ACTIVE_ACCOUNT_KEY, nextScope);
-      } catch { /* The site can still be browsed if local storage is unavailable. */ }
-      if (previousScope !== nextScope) window.dispatchEvent(new CustomEvent(ACCOUNT_SCOPE_EVENT));
+      setAccountScope(nextScope);
     }
+    const unsubscribe = observeFirebaseAuth();
+    const recheck = (event: Event) => {
+      if ((event as CustomEvent<{ identityChanged: boolean }>).detail?.identityChanged) setAccountScope(null);
+      resolveAccountScope();
+    };
+    window.addEventListener(FIREBASE_AUTH_EVENT, recheck);
     resolveAccountScope();
-    return () => { active = false; };
+    return () => { active = false; unsubscribe(); window.removeEventListener(FIREBASE_AUTH_EVENT, recheck); };
   }, []);
 
   const value = useMemo(
@@ -461,10 +468,8 @@ function useProgress() {
   const [storageKey, setStorageKey] = useState(() => `${PROGRESS_KEY}:${currentAccountScope()}`);
   useEffect(() => {
     const refreshScope = () => setStorageKey(`${PROGRESS_KEY}:${currentAccountScope()}`);
-    const onStorage = (event: StorageEvent) => { if (event.key === ACTIVE_ACCOUNT_KEY) refreshScope(); };
     window.addEventListener(ACCOUNT_SCOPE_EVENT, refreshScope);
-    window.addEventListener('storage', onStorage);
-    return () => { window.removeEventListener(ACCOUNT_SCOPE_EVENT, refreshScope); window.removeEventListener('storage', onStorage); };
+    return () => { window.removeEventListener(ACCOUNT_SCOPE_EVENT, refreshScope); };
   }, []);
   const [snapshot, setSnapshot] = useState(() => ({
     storageKey,
@@ -574,28 +579,32 @@ function Header({ progressCount }: { progressCount: number }) {
 
   useEffect(() => {
     let active = true;
+    let generation = 0;
     async function checkHeaderSession() {
+      const request = ++generation;
       const [emailResult, discordResult] = await Promise.allSettled([
-        fetch('/api/auth/me', { credentials: 'same-origin' }),
+        fetchFirebaseSession(),
         fetch('/api/auth/discord/me', { credentials: 'same-origin' }),
       ]);
       let emailSignedIn = false;
       let discordSignedIn = false;
       if (emailResult.status === 'fulfilled' && emailResult.value.ok) {
         const data = await emailResult.value.json().catch(() => ({}));
-        emailSignedIn = Boolean(data?.user);
+        emailSignedIn = Boolean(readFirebaseUser(data));
       }
       if (discordResult.status === 'fulfilled' && discordResult.value.ok) {
         const data = await discordResult.value.json().catch(() => ({}));
-        discordSignedIn = Boolean(data?.authenticated && data?.user);
+        discordSignedIn = Boolean(readDiscordUser(data));
       }
-      if (active) {
+      if (active && request === generation) {
         setSignedIn(emailSignedIn || discordSignedIn);
         setAuthChecked(true);
       }
     }
-    checkHeaderSession().catch(() => { if (active) setAuthChecked(true); });
-    return () => { active = false; };
+    const refresh = () => checkHeaderSession().catch(() => { if (active) setAuthChecked(true); });
+    refresh();
+    window.addEventListener(FIREBASE_AUTH_EVENT, refresh);
+    return () => { active = false; window.removeEventListener(FIREBASE_AUTH_EVENT, refresh); };
   }, [location]);
 
   async function handleSignOut() {
@@ -603,17 +612,10 @@ function Header({ progressCount }: { progressCount: number }) {
     setSigningOut(true);
     setSignOutError('');
     try {
-      const responses = await Promise.all([
-        fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }),
-        fetch('/api/auth/discord/logout', { method: 'POST', credentials: 'same-origin' }),
-      ]);
-      if (responses.some((response) => !response.ok)) {
-        throw new Error('One or more sign-out requests failed.');
-      }
+      await logoutAll();
       setSignedIn(false);
       setMenuOpen(false);
-      try { localStorage.removeItem(ACTIVE_ACCOUNT_KEY); } catch { /* storage may be unavailable */ }
-      window.dispatchEvent(new CustomEvent(ACCOUNT_SCOPE_EVENT));
+      setAccountScope(null);
       setLocation('/sign-in');
     } catch {
       setSignOutError('Could not sign out. Please try again.');
@@ -1993,7 +1995,7 @@ function SettingsPage() {
   const [notifyBilling, setNotifyBilling] = useState(() => readFlag('meta-notify-billing', true));
   const [activeSection, setActiveSection] = useState('profile');
   const [toast, setToast] = useState('');
-  const [planName, setPlanName] = useState('Free');
+  const [planName, setPlanName] = useState('Unavailable');
   const [creditLimit, setCreditLimit] = useState(40);
   const [creditsUsed, setCreditsUsed] = useState<number | null>(null);
 
@@ -2030,11 +2032,11 @@ function SettingsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/auth/me', { credentials: 'same-origin' })
+    fetchFirebaseSession()
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
-        if (!active || !data?.user) return;
-        const rawPlan = typeof data.user.plan === 'string' && data.user.plan ? data.user.plan : 'Free';
+        if (!active || !readFirebaseUser(data)) return;
+        const rawPlan = typeof data.user.plan === 'string' && data.user.plan ? data.user.plan : 'Unavailable';
         setPlanName(rawPlan.charAt(0).toUpperCase() + rawPlan.slice(1));
         if (typeof data.user.aiCredits === 'number' && data.user.aiCredits > 0) setCreditLimit(data.user.aiCredits);
         if (typeof data.user.aiCreditsUsed === 'number') setCreditsUsed(data.user.aiCreditsUsed);
@@ -2258,7 +2260,7 @@ function SettingsPage() {
               <div className="settings-card-head">
                 <div>
                   <h2 id="settings-profile-heading"><User aria-hidden="true" /> Your profile</h2>
-                  <p>Update the details shown on your Meta account.</p>
+                  <p>Profile editing depends on the legacy account backend and is temporarily unavailable.</p>
                 </div>
               </div>
               {profileLoading ? (
@@ -2312,7 +2314,7 @@ function SettingsPage() {
                 </form>
               ) : (
                 <div className="settings-body">
-                  <p className="profile-status" role="status">{profileMessage || 'Please sign in with your Meta email account to edit this profile.'}</p>
+                  <p className="profile-status" role="status">{profileMessage || 'Profile editing is temporarily unavailable while the legacy profile backend is offline.'}</p>
                   <div className="settings-inline-actions">
                     <Link href="/sign-in" className="button-secondary">Go to sign in</Link>
                   </div>
@@ -2331,9 +2333,9 @@ function SettingsPage() {
               <div className="settings-body">
                 <div className="plan-summary">
                   <div className="plan-summary-main">
-                    <span className="plan-summary-name"><Crown aria-hidden="true" /> {planName} plan</span>
+                    <span className="plan-summary-name"><Crown aria-hidden="true" /> {planName === 'Unavailable' ? 'Plan status unavailable' : planName + ' plan'}</span>
                     {creditsUsed === null ? (
-                      <p className="settings-note">{creditLimit.toLocaleString()} AI credits refresh every month. Usage tracking appears here once you start using the project agent.</p>
+                      <p className="settings-note">Plan and AI credit balances cannot be verified while the legacy billing backend is offline.</p>
                     ) : (
                       <>
                         <div className="usage-bar" role="progressbar" aria-valuenow={usagePercent} aria-valuemin={0} aria-valuemax={100} aria-label="AI credits used this month">
@@ -2808,78 +2810,116 @@ function LoginPage() {
   const [isRegistering, setIsRegistering] = useState(window.location.pathname.startsWith('/sign-up'));
   const [busy, setBusy] = useState(false);
   const [showResend, setShowResend] = useState(false);
-  const [message, setMessage] = useState(() =>
-    new URLSearchParams(window.location.search).get('account') === 'deleted'
-      ? 'Your Meta account data has been deleted.'
-      : ''
-  );
-  const [messageType, setMessageType] = useState<'success' | 'error'>(() =>
-    new URLSearchParams(window.location.search).get('account') === 'deleted' ? 'success' : 'error'
-  );
+  const [message, setMessage] = useState('');
+  const [messageType, setMessageType] = useState<'success' | 'error'>('error');
+  const [authOptions, setAuthOptions] = useState<{ firebase: boolean; discord: boolean } | null>(null);
+  useEffect(() => {
+    let active = true;
+    checkAuthOptions().then(options => { if (active) setAuthOptions(options); })
+      .catch(() => { if (active) setAuthOptions({ firebase: false, discord: false }); });
+    return () => { active = false; };
+  }, []);
+
+  const firebaseReady = authOptions?.firebase === true;
+  const discordReady = authOptions?.discord === true;
+  const requestedNext = new URLSearchParams(window.location.search).get('next');
+  const destination = safeDestination(requestedNext, window.location.origin);
+  const discordHref = '/api/auth/discord?returnTo=' + encodeURIComponent(destination);
+
+  function openPortal() {
+    setMessageType('success');
+    setMessage('Signed in successfully. Opening Meta CodeLearn…');
+    window.location.assign(destination);
+  }
 
   async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || !firebaseReady) return;
     setBusy(true);
     setMessage('');
+    setShowResend(false);
     try {
-      const response = await fetch(isRegistering ? '/api/auth/register' : '/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setShowResend(!isRegistering && response.status === 403 && String(data.error || '').toLowerCase().includes('verify'));
-        throw new Error(data.error || 'Something went wrong. Please try again.');
-      }
-      setShowResend(false);
-      setMessageType('success');
-      setMessage(data.message || (isRegistering ? 'Account created. Check your email for a verification link.' : 'Signed in successfully. Opening Meta CodeLearn…'));
-      if (!isRegistering) {
-        const requestedNext = new URLSearchParams(window.location.search).get('next');
-        const destination = requestedNext && requestedNext.startsWith('/') && !requestedNext.startsWith('//')
-          ? requestedNext
-          : '/user-portal';
-        window.setTimeout(() => window.location.assign(destination), 700);
+      if (isRegistering) {
+        await registerEmail(email, password);
+        setMessageType('success');
+        setMessage('Account created. Check your inbox (including spam) for a verification link, then return to sign in.');
+        setPassword('');
+      } else {
+        await signInEmail(email, password);
+        openPortal();
       }
     } catch (error) {
+      if (error instanceof AuthFlowError && (error.code === 'email-not-verified' || error.code === 'verification-send-failed')) {
+        setIsRegistering(false);
+        const query = requestedNext ? '?next=' + encodeURIComponent(destination) : '';
+        window.history.replaceState(null, '', '/sign-in' + query);
+        setShowResend(true);
+      }
       setMessageType('error');
-      setMessage(error instanceof Error ? error.message : 'Unable to connect. Please try again.');
-    } finally {
-      setBusy(false);
-    }
+      setMessage(authErrorMessage(error));
+    } finally { setBusy(false); }
   }
 
   async function resendVerification() {
-    if (busy) return;
+    if (busy || !firebaseReady) return;
+    if (!email.trim() || !password) {
+      setMessageType('error');
+      setMessage('Enter your account email and password before requesting another verification email.');
+      return;
+    }
     setBusy(true);
     setMessage('');
     try {
-      const response = await fetch('/api/auth/resend-verification', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Could not resend the verification email.');
+      const sent = await resendEmailVerification(email, password);
       setMessageType('success');
-      setMessage(data.message || 'A new verification email has been sent.');
+      setMessage(sent ? 'A new verification email was sent. Check your inbox and sign in after verifying.' : 'This email is already verified. You can sign in now.');
       setShowResend(false);
     } catch (error) {
       setMessageType('error');
-      setMessage(error instanceof Error ? error.message : 'Could not resend the verification email.');
-    } finally {
-      setBusy(false);
+      setMessage(authErrorMessage(error));
+    } finally { setBusy(false); }
+  }
+
+  async function handleResetPassword() {
+    if (busy || !firebaseReady) return;
+    if (!email.trim()) {
+      setMessageType('error');
+      setMessage('Enter your email address first, then choose Forgot password.');
+      return;
     }
+    setBusy(true);
+    setMessage('');
+    try {
+      await resetPassword(email);
+      setMessageType('success');
+      setMessage('If an account exists for this email, a password reset link has been sent. Check your inbox and spam.');
+    } catch (error) {
+      setMessageType('error');
+      setMessage(authErrorMessage(error));
+    } finally { setBusy(false); }
+  }
+
+  async function handleGoogle() {
+    if (busy || !firebaseReady) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      await signInGoogle();
+      openPortal();
+    } catch (error) {
+      setMessageType('error');
+      setMessage(authErrorMessage(error));
+    } finally { setBusy(false); }
   }
 
   function switchMode(registering: boolean) {
+    if (busy) return;
     setIsRegistering(registering);
     setShowResend(false);
     setMessage('');
-    window.history.replaceState(null, '', registering ? '/sign-up' : '/sign-in');
+    const params = new URLSearchParams();
+    if (requestedNext) params.set('next', destination);
+    window.history.replaceState(null, '', (registering ? '/sign-up' : '/sign-in') + (params.size ? '?' + params.toString() : ''));
   }
 
   return (
@@ -2907,6 +2947,8 @@ function LoginPage() {
           <p className="section-kicker">{isRegistering ? 'GET STARTED' : 'WELCOME BACK'}</p>
           <h2 id="login-title">{isRegistering ? 'Create your account' : 'Sign in to meta'}</h2>
           <p className="login-card-subtitle">{isRegistering ? 'Create an account and verify your email to get started.' : 'Use your account to continue learning.'}</p>
+          {!authOptions && <p className="login-status" role="status">Checking available sign-in methods…</p>}
+          {authOptions && !firebaseReady && <p className="login-status" role="status">Email and Google sign-in are temporarily unavailable. Check back later.</p>}
           <form className="login-form" onSubmit={handleEmailSubmit}>
             <label htmlFor="login-email">Email address</label>
             <div className="login-input-wrap">
@@ -2915,31 +2957,31 @@ function LoginPage() {
             </div>
             <div className="login-password-heading">
               <label htmlFor="login-password">Password</label>
-              {!isRegistering && <Link href="/delete-account" className="login-help-link">Need help?</Link>}
+              {!isRegistering && <button type="button" className="login-text-button login-help-link" onClick={handleResetPassword} disabled={busy || !firebaseReady}>Forgot password?</button>}
             </div>
             <div className="login-input-wrap">
               <LockKeyhole aria-hidden="true" />
               <input id="login-password" type={showPassword ? 'text' : 'password'} autoComplete={isRegistering ? 'new-password' : 'current-password'} placeholder={isRegistering ? 'Use at least 10 characters' : 'Enter your password'} value={password} onChange={event => setPassword(event.target.value)} required minLength={isRegistering ? 10 : 1} maxLength={128} />
               <button className="login-password-toggle" type="button" onClick={() => setShowPassword(current => !current)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</button>
             </div>
-            <button className="login-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : isRegistering ? 'Create account' : 'Sign in'} <ArrowRight aria-hidden="true" /></button>
+            <button className="login-submit" type="submit" disabled={busy || !firebaseReady}>{busy ? 'Please wait…' : isRegistering ? 'Create account' : 'Sign in'} <ArrowRight aria-hidden="true" /></button>
           </form>
-          {!isRegistering && showResend && <p className="login-create-copy">Email not verified or link expired? <button type="button" className="login-text-button" onClick={resendVerification} disabled={busy}>Resend verification email</button></p>}
+          {!isRegistering && showResend && <p className="login-create-copy">Email not verified or link expired? <button type="button" className="login-text-button" onClick={resendVerification} disabled={busy || !firebaseReady}>Resend verification email</button></p>}
           <p className="login-create-copy">
             {isRegistering ? 'Already have an account? ' : 'New to meta? '}
             <button type="button" className="login-text-button" onClick={() => switchMode(!isRegistering)}>{isRegistering ? 'Sign in' : 'Create an account'}</button>
           </p>
-          {!isRegistering && <>
+          <>
             <div className="login-divider"><span>OR CONTINUE WITH</span></div>
-            <a className="login-provider login-discord" href="/api/auth/discord">
+            {discordReady ? <a className="login-provider login-discord" href={discordHref}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.7 5.2a18.2 18.2 0 0 0-4.5-1.4l-.6 1.2a16.6 16.6 0 0 0-5.2 0l-.6-1.2a18.2 18.2 0 0 0-4.5 1.4C1.5 9.4.7 13.5 1.1 17.5a18.3 18.3 0 0 0 5.5 2.8l1.2-2a11.8 11.8 0 0 1-1.9-.9l.5-.4c3.7 1.7 7.8 1.7 11.5 0l.5.4a11.8 11.8 0 0 1-1.9.9l1.2 2a18.3 18.3 0 0 0 5.5-2.8c.5-4.6-.8-8.7-3.5-12.3ZM8.8 14.9c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.4 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg>
               <span>Continue with Discord</span><ArrowRight aria-hidden="true" />
-            </a>
-            <a className="login-provider login-google" href="/api/auth/google">
+            </a> : <button type="button" className="login-provider login-discord" disabled title="Discord sign-in is not configured"><span>Discord sign-in unavailable</span></button>}
+            <button type="button" className="login-provider login-google" onClick={handleGoogle} disabled={busy || !firebaseReady}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.8 3-4.3 3-7.3Z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.5l-3.2-2.5c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.4 13.8a6 6 0 0 1 0-3.7V7.5H3.1a10 10 0 0 0 0 8.9l3.3-2.6Z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.7 9.7 0 0 0 12 2a10 10 0 0 0-8.9 5.5l3.3 2.6C7.2 7.8 9.4 6 12 6Z"/></svg>
               <span>Continue with Google</span><ArrowRight aria-hidden="true" />
-            </a>
-          </>}
+            </button>
+          </>
           {message && <p className="login-status" data-status={messageType} role="status">{message}</p>}
           <p className="login-legal">By continuing, you agree to Meta's <Link href="/privacy">Privacy Policy</Link>.</p>
         </section>
@@ -2949,46 +2991,47 @@ function LoginPage() {
 }
 
 function VerifyEmailPage() {
-  const [message, setMessage] = useState('Verifying your email address…');
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('mode') === 'verifyEmail' ? params.get('oobCode') : null;
+  const [message, setMessage] = useState(code ? 'Confirm below to verify your email address.' : 'This link cannot be verified here. Use the current Firebase verification email, or sign in to request a new link.');
   const [success, setSuccess] = useState(false);
-  useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get('token');
-    if (!token) { setMessage('This verification link is missing its token. Please use the full link from your email.'); return; }
-    fetch(`/api/auth/verify?token=${encodeURIComponent(token)}`)
-      .then(async response => {
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Verification failed.');
-        setSuccess(true);
-        setMessage(data.message || 'Email verified. You can now sign in.');
-      })
-      .catch(error => setMessage(error instanceof Error ? error.message : 'Verification failed. Please try again.'));
-  }, []);
-  return <main className="login-page"><section className="login-card" style={{ maxWidth: 560, margin: '12vh auto' }}><p className="section-kicker">META CODELEARN</p><h2>{success ? 'Email verified' : 'Verify your email'}</h2><p className="login-card-subtitle" role="status">{message}</p>{success ? <Link className="login-submit" href="/sign-in">Continue to sign in <ArrowRight aria-hidden="true" /></Link> : <Link className="login-submit" href="/sign-in">Back to sign in <ArrowRight aria-hidden="true" /></Link>}</section></main>;
+  const [busy, setBusy] = useState(false);
+  async function confirmVerification() {
+    if (!code || success || busy) return;
+    setBusy(true);
+    try {
+      await verifyEmailAction(code);
+      setSuccess(true);
+      setMessage('Email verified. You can now sign in.');
+    } catch (error) {
+      setMessage(authErrorMessage(error));
+    } finally { setBusy(false); }
+  }
+  return <main className="login-page"><section className="login-card" style={{ maxWidth: 560, margin: '12vh auto' }}><p className="section-kicker">META CODELEARN</p><h2>{success ? 'Email verified' : 'Verify your email'}</h2><p className="login-card-subtitle" role="status">{message}</p>{code && !success && <button type="button" className="login-submit" onClick={confirmVerification} disabled={busy}>{busy ? 'Verifying…' : 'Verify email'}</button>}<Link className="login-provider" href="/sign-in">Continue to sign in <ArrowRight aria-hidden="true" /></Link></section></main>;
 }
 
 function AccountSettingsPage() {
-  const [discordUser, setDiscordUser] = useState<{ id: string; username: string; displayName: string; avatar: string | null; avatarUrl: string | null } | null>(null);
-  const [emailUser, setEmailUser] = useState<{ id: string; email: string; verified: boolean; displayName?: string | null; profilePicture?: string | null } | null>(null);
+  const [discordUser, setDiscordUser] = useState<DiscordUser | null>(null);
+  const [emailUser, setEmailUser] = useState<FirebaseUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authMessage, setAuthMessage] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
   const [importStatus, setImportStatus] = useState('');
   useEffect(() => {
     let active = true;
     async function checkSessions() {
       const [discordResult, emailResult] = await Promise.allSettled([
         fetch('/api/auth/discord/me', { credentials: 'same-origin' }),
-        fetch('/api/auth/me', { credentials: 'same-origin' }),
+        fetchFirebaseSession(),
       ]);
       let nextDiscordUser = null;
       let nextEmailUser = null;
       if (discordResult.status === 'fulfilled' && discordResult.value.ok) {
         const data = await discordResult.value.json().catch(() => ({}));
-        if (data.authenticated && data.user) nextDiscordUser = data.user;
+        nextDiscordUser = readDiscordUser(data);
       }
       if (emailResult.status === 'fulfilled' && emailResult.value.ok) {
         const data = await emailResult.value.json().catch(() => ({}));
-        if (data.user) nextEmailUser = data.user;
+        nextEmailUser = readFirebaseUser(data);
       }
       if (active) {
         setDiscordUser(nextDiscordUser);
@@ -3004,16 +3047,10 @@ function AccountSettingsPage() {
   }, []);
   async function signOut() {
     try {
-      const responses = await Promise.all([
-        fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }),
-        fetch('/api/auth/discord/logout', { method: 'POST', credentials: 'same-origin' }),
-      ]);
-      if (responses.some(response => !response.ok)) {
-        throw new Error('One or more sign-out requests failed.');
-      }
+      await logoutAll();
       setDiscordUser(null);
       setEmailUser(null);
-      try { localStorage.removeItem(ACTIVE_ACCOUNT_KEY); } catch { /* ignore unavailable storage */ }
+      setAccountScope(null);
       setAuthMessage('You have signed out.');
       window.location.assign('/sign-in');
     } catch {
@@ -3083,40 +3120,6 @@ function AccountSettingsPage() {
     }
   }
 
-  async function deleteAccount() {
-    const scope = currentAccountScope();
-    const confirmed = window.confirm(
-      'Delete this Meta account and its saved learning progress/projects on this browser? Other accounts and the original guest/browser data will be left untouched. This cannot be undone and does not delete your Google or Discord account.'
-    );
-    if (!confirmed || isDeleting) return;
-    setIsDeleting(true);
-    setAuthMessage('');
-    try {
-      const response = await fetch('/api/auth/delete-account', {
-        method: 'POST',
-        credentials: 'same-origin',
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.ok) {
-        throw new Error(data.error || 'Could not delete your Meta account.');
-      }
-      try {
-        localStorage.removeItem(`${PROGRESS_KEY}:${scope}`);
-        if (scope === 'guest') {
-          for (const key of ['meta-progress-v1', 'code-atlas-progress-v1', 'meta-projects-v2', 'meta-projects-v1']) localStorage.removeItem(key);
-        } else {
-          localStorage.removeItem(`${PROJECTS_KEY}:${scope}`);
-        }
-        localStorage.removeItem(ACTIVE_ACCOUNT_KEY);
-      } catch {
-        // The server account is already deleted even if browser storage is unavailable.
-      }
-      window.location.assign('/sign-in?account=deleted');
-    } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : 'Could not delete your Meta account. Please try again.');
-      setIsDeleting(false);
-    }
-  }
   return (
     <AppShell>
       <main className="account-page">
@@ -3127,8 +3130,8 @@ function AccountSettingsPage() {
           {authMessage && <p role="status" className="account-email">{authMessage}</p>}
           {authLoading ? <p>Checking sign-in status…</p> : (discordUser || emailUser) ? (
             <div className="account-setting-block">
-              <h2>{discordUser ? 'Signed in with Discord' : 'Signed in with email or Google'}</h2>
-              {discordUser ? (
+              <h2>{emailUser ? (emailUser.signInProvider === 'google.com' ? 'Signed in with Google' : 'Signed in with email') : 'Signed in with Discord'}</h2>
+              {!emailUser && discordUser ? (
                 <div className="account-provider-identity">
                   {discordUser.avatarUrl && <img src={discordUser.avatarUrl} alt="Discord profile picture" referrerPolicy="no-referrer" />}
                   <p>Welcome, {discordUser.displayName || discordUser.username} (@{discordUser.username}).</p>
@@ -3140,26 +3143,22 @@ function AccountSettingsPage() {
                 </div>
               )}
               <button type="button" className="button-secondary" onClick={signOut}>Sign out</button>
-              {emailUser?.email.trim().toLowerCase() === 'metasupport43@gmail.com' && (
-                <Link href="/admin" className="button-secondary">Open content publishing</Link>
-              )}
+              {emailUser && discordUser && <p>Discord is connected separately as @{discordUser.username}. Your active learning account is the email/Google account.</p>}
             </div>
           ) : (
             <div className="account-setting-block">
               <h2>Sign in to your Meta account</h2>
-              <p>Sign in to manage your account, or connect Discord to verify your identity.</p>
+              <p>Sign in using an available verified account method.</p>
               <div className="account-setting-links">
                 <Link className="button-secondary" href="/sign-in">Continue to sign in</Link>
-                <a className="button-secondary" href="/api/auth/discord">Continue with Discord</a>
+                <Link className="button-secondary" href="/sign-in">See available sign-in methods</Link>
               </div>
             </div>
           )}
           <section className="danger-zone">
             <h2>Delete Meta account</h2>
-            <p>Delete your Meta email/Google account data, or clear your Discord sign-in session, and remove saved learning progress and projects from this browser. This does not delete your Google or Discord account.</p>
-            <button type="button" className="danger-button" onClick={deleteAccount} disabled={isDeleting || authLoading || (!discordUser && !emailUser)}>
-              {isDeleting ? 'Deleting account…' : 'Delete Meta account'}
-            </button>
+            <p>Online account deletion is temporarily unavailable while we restore the legacy account backend. Your existing data has not been deleted. You can request account or data deletion from Meta Support.</p>
+            <Link className="button-secondary" href="/delete-account">Request account deletion</Link>
           </section>
           <div className="account-setting-block">
             <h2>Your learning data</h2>
@@ -3190,7 +3189,7 @@ function DeleteAccountPage() {
       <article className="policy-card">
         <p className="section-kicker">Account deletion</p>
         <h1>Delete your Meta account</h1>
-        <p>Meta users can start account deletion from inside the app under <strong>Account → Delete account</strong>.</p>
+        <p>Online account deletion is temporarily unavailable. Contact Meta Support to request account and associated data deletion.</p>
         <h2>If you cannot access the app</h2>
         <p>You can request deletion by emailing <a className="policy-link" href="mailto:metasupport43@gmail.com?subject=Meta%20account%20deletion%20request">metasupport43@gmail.com</a> with the subject “Meta account deletion request”. Include the email address used for your Meta account so the request can be matched to the correct account.</p>
         <h2>What gets deleted</h2>
@@ -3211,12 +3210,12 @@ function PrivacyPage() {
       <article className="policy-card">
         <p className="section-kicker">Privacy &amp; cookies</p>
         <h1>Privacy Policy</h1>
-        <p><strong>Last updated: October 18, 2026</strong></p>
+        <p><strong>Last updated: December 30, 2026</strong></p>
         <p>This policy explains how Meta Code (also referred to as “Meta” or “we”) handles information when you use the Meta Code website, learning tools, project workspace, account features, and AI coding features. The policy describes the current implementation and may change when features or service providers change.</p>
 
         <h2>1. Information we collect</h2>
         <ul>
-          <li><strong>Account information.</strong> When you register with email, we process your email address, a salted password hash, account creation and email-verification status, and any profile information you choose to provide, such as a display name, username, or PNG profile image. We do not store your password as plain text.</li>
+          <li><strong>Account information.</strong> Email registration and sign-in use Google Firebase Authentication. Firebase processes your email address, password credentials, account creation and email-verification status. Meta receives verified account identity and available profile details, not your plaintext password. Previously stored profiles and account data from the legacy backend are not migrated automatically.</li>
           <li><strong>Google sign-in.</strong> If you choose Google sign-in, Google provides account details needed for sign-in, such as a Google account identifier, email address, verification status, display/profile information, and profile picture where available. Meta does not receive your Google password.</li>
           <li><strong>Discord sign-in.</strong> If you choose Discord sign-in, Meta receives the Discord identity information permitted by the sign-in flow, including your Discord user ID, username, display name, and avatar information where available. The current Discord flow requests identity access, not access to your Discord messages.</li>
           <li><strong>Learning and project data.</strong> The browser can store selected coding language, theme, lesson and quiz progress, editor preferences, project names and types, project files, and project-agent conversation history. This information is generally saved in browser storage on the device you use, rather than automatically synced to your account across devices.</li>
@@ -3231,27 +3230,27 @@ function PrivacyPage() {
         <h2>3. Cookies and similar technologies</h2>
         <p>Cookies are small pieces of data stored by your browser. The current site uses first-party cookies needed for account sessions and secure sign-in flows:</p>
         <ul>
-          <li><strong>meta_session</strong> — keeps an email/Google account signed in. It is configured to expire after up to 7 days and uses HttpOnly, SameSite=Lax, and the Secure attribute when the site is configured for HTTPS.</li>
+          <li><strong>__Host-meta_firebase_session</strong> — optional Firebase Admin mode uses a Firebase-signed HttpOnly, Secure, SameSite=Lax cookie for up to 5 days. The default Firebase SDK mode uses browser-managed authentication storage and refreshes short-lived ID tokens, which the server independently verifies.</li>
           <li><strong>meta_discord_session</strong> — keeps a Discord sign-in session. It is configured to expire after up to 7 days and uses HttpOnly, Secure, and SameSite=Lax.</li>
-          <li><strong>meta_google_oauth_state</strong> and <strong>meta_discord_oauth_state</strong> — temporary security cookies used to verify a Google or Discord sign-in callback. They last about 10 minutes and are cleared as the sign-in flow completes.</li>
+          <li><strong>meta_discord_oauth_state</strong> and <strong>meta_discord_return</strong> — temporary security cookies used to verify the Discord callback and remember the app page to return to. They last about 10 minutes. Firebase and Google handle the OAuth flow for Google accounts.</li>
         </ul>
         <p>These cookies support authentication and protection against forged sign-in callbacks; they are not used by Meta for advertising. The current first-party website code does not intentionally set optional analytics or advertising cookies. If we add optional cookies or tracking in the future, we will update this notice and provide any choices or consent required by applicable law before enabling them.</p>
         <p>Google, Discord, Stripe, or another provider may use its own technologies on its own website when you leave Meta or use a third-party sign-in or checkout flow. Those providers control their own practices; see their privacy information below.</p>
 
         <h2>4. Browser storage is not a cookie</h2>
-        <p>Meta also uses browser local storage to remember settings such as your theme, selected language, editor preferences, learning progress, projects, files, and project-agent conversation history. This information may remain on that browser after you close it and is not automatically available on another device. You can clear Meta's site data in your browser settings, but doing so may sign you out and erase locally saved progress, preferences, projects, and conversations. The Account page also provides account-data deletion controls for the active account and its associated local data on that browser.</p>
+        <p>Meta also uses browser local storage to remember settings such as your theme, selected language, editor preferences, learning progress, projects, files, and project-agent conversation history. This information may remain on that browser after you close it and is not automatically available on another device. You can clear Meta's site data in your browser settings, but doing so may sign you out and erase locally saved progress, preferences, projects, and conversations. You can export learning data and reset local lesson progress in Settings. Account-data deletion requests can be submitted to support while online deletion is unavailable.</p>
 
         <h2>5. AI features and third-party services</h2>
         <p>When you ask for AI help, relevant prompts, code, files, and recent conversation context are sent to OpenAI through the configured API so it can produce the requested response. Meta's current AI endpoint does not save those prompts or responses in the Meta account database, but the project content and conversation history may remain in your browser storage. OpenAI processes API requests under its own applicable terms and data-use practices. Please review <a className="policy-link" href="https://platform.openai.com/docs/guides/your-data" target="_blank" rel="noreferrer">OpenAI’s API data guidance</a> and <a className="policy-link" href="https://openai.com/policies/privacy-policy/" target="_blank" rel="noreferrer">OpenAI’s privacy policy</a>.</p>
-        <p>The service also relies on service providers for infrastructure and email delivery. Google is used for Google sign-in, Google-hosted fonts, and delivery of account-verification email through the configured email service. Discord is used when you choose Discord sign-in. These providers may receive information needed to deliver their service and are governed by their own policies: <a className="policy-link" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a> and <a className="policy-link" href="https://discord.com/privacy/policy/" target="_blank" rel="noreferrer">Discord Privacy Policy</a>.</p>
+        <p>The service also relies on service providers for infrastructure and email delivery. Google Firebase Authentication is used for email/password and Google sign-in and for sending verification and password reset messages. Google also hosts fonts. Discord is used when you choose Discord sign-in. These providers may receive information needed to deliver their service and are governed by their own policies: <a className="policy-link" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a> and <a className="policy-link" href="https://discord.com/privacy/policy/" target="_blank" rel="noreferrer">Discord Privacy Policy</a>.</p>
         <p>The Builder and Pro checkout links currently point to Stripe's test environment and are not configured for real purchases. Do not enter real payment card details through those test links. If you follow a checkout link, Stripe controls the information it collects on its own pages; see <a className="policy-link" href="https://stripe.com/privacy" target="_blank" rel="noreferrer">Stripe's privacy policy</a>. This notice should be updated before live payments are enabled.</p>
 
         <h2>6. When information may be shared</h2>
         <p>Information may be handled by providers described above when needed to operate a feature you request, by support or infrastructure providers that help run Meta, or where disclosure is required to comply with law, respond to a valid legal request, protect the safety or security of users or the service, investigate misuse, or protect legal rights. We do not intentionally sell personal information.</p>
 
         <h2>7. Storage, retention, and security</h2>
-        <p>Account information is retained while needed to operate your account and for legitimate security, operational, or legal purposes. Authentication sessions are designed to expire after 7 days; email-verification links expire after 30 minutes; and OAuth state cookies are short-lived. Browser-stored projects, progress, and preferences can remain until you delete them or clear the browser's site data. Technical logs and backup copies may have different retention periods depending on the system and may be kept where reasonably needed for security, recovery, or legal obligations.</p>
-        <p>We use safeguards in the current implementation that include salted password hashing, hashed server-side session tokens for email accounts, protected session cookies, HTTPS security attributes where configured, and request rate limiting. No website or storage system can be guaranteed completely secure, so avoid storing secrets or sensitive personal details in your projects or AI prompts.</p>
+        <p>Account information is retained while needed to operate your account and for legitimate security, operational, or legal purposes. Firebase SDK sign-in persists until sign-out or revocation, with short-lived ID tokens; optional Admin sessions expire after up to 5 days, Discord sessions after up to 7 days, email action links follow Firebase's expiration rules, and OAuth state cookies are short-lived. Browser-stored projects, progress, and preferences can remain until you delete them or clear the browser's site data. Technical logs and backup copies may have different retention periods depending on the system and may be kept where reasonably needed for security, recovery, or legal obligations.</p>
+        <p>Current safeguards include Firebase-managed password authentication, server verification of signed Firebase ID tokens and current account state, secure HttpOnly cookies where used, same-origin protection on session-changing requests, and provider-managed abuse protections. No website or storage system can be guaranteed completely secure, so avoid storing secrets or sensitive personal details in your projects or AI prompts.</p>
 
         <h2>8. International processing</h2>
         <p>Meta and its service providers may process information in more than one country, depending on where the service and its infrastructure operate. Privacy laws in those places may differ from the laws where you live. Third-party providers' own policies explain their processing and any applicable safeguards.</p>
@@ -3823,7 +3822,7 @@ function BotControlPage() {
         if (!active) return;
         setDiscordChecked(true);
         // This endpoint checks the actual Meta email session and owner allowlist.
-        // Do not use /api/auth/me here because deployments may route that URL to Discord OAuth.
+        // Do not use the general sign-in endpoint for administrator authorization.
         if (ownerResponse.status === 401) {
           setDiscordReady(false);
           setStatus('Sign in with the authorized Meta owner email to manage bot settings.');
@@ -4415,35 +4414,39 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    const emailCheck = fetch('/api/auth/me', { credentials: 'same-origin' })
+    let generation = 0;
+    const check = (hideWhileChecking = true) => {
+    const request = ++generation;
+    if (hideWhileChecking) setStatus('checking');
+    const emailCheck = fetchFirebaseSession()
       .then(async response => {
         if (!response.ok) return null;
         const data = await response.json().catch(() => ({}));
-        return data?.user?.id != null ? `email-${String(data.user.id)}` : null;
+        const user = readFirebaseUser(data);
+        return user ? `email-${user.id}` : null;
       })
       .catch(() => null);
     const discordCheck = fetch('/api/auth/discord/me', { credentials: 'same-origin' })
       .then(async response => {
         if (!response.ok) return null;
         const data = await response.json().catch(() => ({}));
-        return data?.authenticated && data?.user?.id != null ? `discord-${String(data.user.id)}` : null;
+        const user = readDiscordUser(data);
+        return user ? `discord-${user.id}` : null;
       })
       .catch(() => null);
 
     Promise.all([emailCheck, discordCheck]).then(([emailScope, discordScope]) => {
-      if (!active) return;
+      if (!active || request !== generation) return;
       const scope = emailScope || discordScope;
-      const previousScope = currentAccountScope();
-      try {
-        if (scope) localStorage.setItem(ACTIVE_ACCOUNT_KEY, scope);
-        else localStorage.removeItem(ACTIVE_ACCOUNT_KEY);
-      } catch {
-        // If storage is blocked, the page still works with guest-only local state.
-      }
-      if ((scope || 'guest') !== previousScope) window.dispatchEvent(new CustomEvent(ACCOUNT_SCOPE_EVENT));
+      setAccountScope(scope);
       setStatus(scope ? 'signed-in' : 'signed-out');
     });
-    return () => { active = false; };
+    };
+    check();
+    const onIdentityChange = (event: Event) => check((event as CustomEvent<{ identityChanged: boolean }>).detail?.identityChanged === true);
+    window.addEventListener(FIREBASE_AUTH_EVENT, onIdentityChange);
+    const timer = window.setInterval(() => check(false), 60_000);
+    return () => { active = false; window.removeEventListener(FIREBASE_AUTH_EVENT, onIdentityChange); window.clearInterval(timer); };
   }, []);
 
   if (status === 'checking') return <main className="page-container"><p>Checking sign-in…</p></main>;

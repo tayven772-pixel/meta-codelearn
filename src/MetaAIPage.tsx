@@ -1,3 +1,4 @@
+import { currentAccountScope } from './auth-session';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import { ArrowLeft, Bot, Code2, LoaderCircle, Send, ShieldCheck, Sparkles } from 'lucide-react';
@@ -7,7 +8,7 @@ type Project = { id: string; name: string; type?: string; files?: Record<string,
 
 function loadProjects(): Project[] {
   try {
-    const scope = localStorage.getItem('meta-active-account-v1') || 'guest';
+    const scope = currentAccountScope();
     const key = scope === 'guest' ? 'meta-projects-v2' : `meta-projects-v2:${scope}`;
     const value = JSON.parse(localStorage.getItem(key) || '[]');
     return Array.isArray(value) ? value.filter(item => item && typeof item.id === 'string' && typeof item.name === 'string') : [];
