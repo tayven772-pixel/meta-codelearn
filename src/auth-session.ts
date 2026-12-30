@@ -56,9 +56,21 @@ export function safeDestination(value: string | null, origin: string): string {
   }
 }
 
-export async function logoutAll(): Promise<void> {
+export async function logoutServerSessions(): Promise<void> {
   const responses = await Promise.all(['/api/auth/logout', '/api/auth/discord/logout'].map(url =>
     fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-Meta-CSRF': '1' } })));
   const results = await Promise.all(responses.map(async response => response.ok && (await response.json().catch(() => ({}))).ok === true));
   if (results.some(result => !result)) throw new Error('One or more sign-out requests failed.');
+}
+
+// Account scope is set only from the current server-verified response, never
+// from a stale or user-editable localStorage account selector.
+let accountScope = 'guest';
+export const ACCOUNT_SCOPE_EVENT = 'meta-account-scope-change';
+export function currentAccountScope() { return accountScope; }
+export function setAccountScope(scope: string | null) {
+  const next = scope || 'guest';
+  if (next === accountScope) return;
+  accountScope = next;
+  window.dispatchEvent(new CustomEvent(ACCOUNT_SCOPE_EVENT));
 }

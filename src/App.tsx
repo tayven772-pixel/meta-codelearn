@@ -53,10 +53,10 @@ import { Typewriter } from './components/Typewriter';
 import { courses, courseFor, courseHref, courseLessonHref, courseFinalHref, totalCourseLessons } from './data/courses';
 import { countCompletedCourseLessons, courseSummary, lessonIsComplete } from './lib/courseProgress';
 import { CoursesCatalog, CourseOverview, IndependentLesson, CourseFinal } from './CoursePages';
-import { discordUser as readDiscordUser, firebaseUser as readFirebaseUser, logoutAll, safeDestination, type DiscordUser, type FirebaseUser } from './auth-session';
+import { discordUser as readDiscordUser, firebaseUser as readFirebaseUser, logoutServerSessions, currentAccountScope, setAccountScope, ACCOUNT_SCOPE_EVENT, safeDestination, type DiscordUser, type FirebaseUser } from './auth-session';
 import {
   AuthFlowError, authErrorMessage, checkAuthOptions, registerEmail, resendEmailVerification,
-  resetPassword, signInEmail, signInGoogle, verifyEmailAction,
+  resetPassword, signInEmail, signInGoogle, verifyEmailAction, fetchFirebaseSession, clearFirebaseClient, observeFirebaseAuth, FIREBASE_AUTH_EVENT,
 } from './firebase-client';
 
 const CodePlaygroundPage = lazy(() => import('./CodePlayground'));
@@ -216,15 +216,11 @@ async function readCoachResponse(response: Response): Promise<CoachResponse> {
 }
 
 const PROJECTS_KEY = 'meta-projects-v2';
-const ACTIVE_ACCOUNT_KEY = 'meta-active-account-v1';
-const ACCOUNT_SCOPE_EVENT = 'meta-account-scope-change';
-
-function currentAccountScope(): string {
-  try {
-    return localStorage.getItem(ACTIVE_ACCOUNT_KEY) || 'guest';
-  } catch {
-    return 'guest';
-  }
+async function logoutAll() {
+  // Clear the SDK credential, not merely the legacy browser cookie.
+  setAccountScope(null);
+  const outcomes = await Promise.allSettled([clearFirebaseClient(), logoutServerSessions()]);
+  if (outcomes.some(result => result.status === 'rejected')) throw new Error('Could not sign out completely.');
 }
 
 function projectsStorageKey(): string {
@@ -383,9 +379,11 @@ function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let generation = 0;
     async function resolveAccountScope() {
+      const request = ++generation;
       const [emailScope, discordScope] = await Promise.all([
-        fetch('/api/auth/me', { credentials: 'same-origin' })
+        fetchFirebaseSession()
           .then(async response => {
             if (!response.ok) return null;
             const data = await response.json().catch(() => ({}));
@@ -400,17 +398,18 @@ function ThemeProvider({ children }: { children: ReactNode }) {
             return user ? `discord-${user.id}` : null;
           }).catch(() => null),
       ]);
-      if (!active) return;
+      if (!active || request !== generation) return;
       const nextScope = emailScope || discordScope || 'guest';
-      const previousScope = currentAccountScope();
-      try {
-        if (nextScope === 'guest') localStorage.removeItem(ACTIVE_ACCOUNT_KEY);
-        else localStorage.setItem(ACTIVE_ACCOUNT_KEY, nextScope);
-      } catch { /* The site can still be browsed if local storage is unavailable. */ }
-      if (previousScope !== nextScope) window.dispatchEvent(new CustomEvent(ACCOUNT_SCOPE_EVENT));
+      setAccountScope(nextScope);
     }
+    const unsubscribe = observeFirebaseAuth();
+    const recheck = (event: Event) => {
+      if ((event as CustomEvent<{ identityChanged: boolean }>).detail?.identityChanged) setAccountScope(null);
+      resolveAccountScope();
+    };
+    window.addEventListener(FIREBASE_AUTH_EVENT, recheck);
     resolveAccountScope();
-    return () => { active = false; };
+    return () => { active = false; unsubscribe(); window.removeEventListener(FIREBASE_AUTH_EVENT, recheck); };
   }, []);
 
   const value = useMemo(
@@ -469,10 +468,8 @@ function useProgress() {
   const [storageKey, setStorageKey] = useState(() => `${PROGRESS_KEY}:${currentAccountScope()}`);
   useEffect(() => {
     const refreshScope = () => setStorageKey(`${PROGRESS_KEY}:${currentAccountScope()}`);
-    const onStorage = (event: StorageEvent) => { if (event.key === ACTIVE_ACCOUNT_KEY) refreshScope(); };
     window.addEventListener(ACCOUNT_SCOPE_EVENT, refreshScope);
-    window.addEventListener('storage', onStorage);
-    return () => { window.removeEventListener(ACCOUNT_SCOPE_EVENT, refreshScope); window.removeEventListener('storage', onStorage); };
+    return () => { window.removeEventListener(ACCOUNT_SCOPE_EVENT, refreshScope); };
   }, []);
   const [snapshot, setSnapshot] = useState(() => ({
     storageKey,
@@ -582,9 +579,11 @@ function Header({ progressCount }: { progressCount: number }) {
 
   useEffect(() => {
     let active = true;
+    let generation = 0;
     async function checkHeaderSession() {
+      const request = ++generation;
       const [emailResult, discordResult] = await Promise.allSettled([
-        fetch('/api/auth/me', { credentials: 'same-origin' }),
+        fetchFirebaseSession(),
         fetch('/api/auth/discord/me', { credentials: 'same-origin' }),
       ]);
       let emailSignedIn = false;
@@ -597,13 +596,15 @@ function Header({ progressCount }: { progressCount: number }) {
         const data = await discordResult.value.json().catch(() => ({}));
         discordSignedIn = Boolean(readDiscordUser(data));
       }
-      if (active) {
+      if (active && request === generation) {
         setSignedIn(emailSignedIn || discordSignedIn);
         setAuthChecked(true);
       }
     }
-    checkHeaderSession().catch(() => { if (active) setAuthChecked(true); });
-    return () => { active = false; };
+    const refresh = () => checkHeaderSession().catch(() => { if (active) setAuthChecked(true); });
+    refresh();
+    window.addEventListener(FIREBASE_AUTH_EVENT, refresh);
+    return () => { active = false; window.removeEventListener(FIREBASE_AUTH_EVENT, refresh); };
   }, [location]);
 
   async function handleSignOut() {
@@ -614,8 +615,7 @@ function Header({ progressCount }: { progressCount: number }) {
       await logoutAll();
       setSignedIn(false);
       setMenuOpen(false);
-      try { localStorage.removeItem(ACTIVE_ACCOUNT_KEY); } catch { /* storage may be unavailable */ }
-      window.dispatchEvent(new CustomEvent(ACCOUNT_SCOPE_EVENT));
+      setAccountScope(null);
       setLocation('/sign-in');
     } catch {
       setSignOutError('Could not sign out. Please try again.');
@@ -2032,7 +2032,7 @@ function SettingsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/auth/me', { credentials: 'same-origin' })
+    fetchFirebaseSession()
       .then(response => (response.ok ? response.json() : null))
       .then(data => {
         if (!active || !readFirebaseUser(data)) return;
@@ -3021,7 +3021,7 @@ function AccountSettingsPage() {
     async function checkSessions() {
       const [discordResult, emailResult] = await Promise.allSettled([
         fetch('/api/auth/discord/me', { credentials: 'same-origin' }),
-        fetch('/api/auth/me', { credentials: 'same-origin' }),
+        fetchFirebaseSession(),
       ]);
       let nextDiscordUser = null;
       let nextEmailUser = null;
@@ -3050,7 +3050,7 @@ function AccountSettingsPage() {
       await logoutAll();
       setDiscordUser(null);
       setEmailUser(null);
-      try { localStorage.removeItem(ACTIVE_ACCOUNT_KEY); } catch { /* ignore unavailable storage */ }
+      setAccountScope(null);
       setAuthMessage('You have signed out.');
       window.location.assign('/sign-in');
     } catch {
@@ -3230,7 +3230,7 @@ function PrivacyPage() {
         <h2>3. Cookies and similar technologies</h2>
         <p>Cookies are small pieces of data stored by your browser. The current site uses first-party cookies needed for account sessions and secure sign-in flows:</p>
         <ul>
-          <li><strong>__Host-meta_firebase_session</strong> — keeps a verified email/Google account signed in for up to 5 days. It is a Firebase-signed server session cookie using HttpOnly, Secure, and SameSite=Lax.</li>
+          <li><strong>__Host-meta_firebase_session</strong> — optional Firebase Admin mode uses a Firebase-signed HttpOnly, Secure, SameSite=Lax cookie for up to 5 days. The default Firebase SDK mode uses browser-managed authentication storage and refreshes short-lived ID tokens, which the server independently verifies.</li>
           <li><strong>meta_discord_session</strong> — keeps a Discord sign-in session. It is configured to expire after up to 7 days and uses HttpOnly, Secure, and SameSite=Lax.</li>
           <li><strong>meta_discord_oauth_state</strong> and <strong>meta_discord_return</strong> — temporary security cookies used to verify the Discord callback and remember the app page to return to. They last about 10 minutes. Firebase and Google handle the OAuth flow for Google accounts.</li>
         </ul>
@@ -3249,8 +3249,8 @@ function PrivacyPage() {
         <p>Information may be handled by providers described above when needed to operate a feature you request, by support or infrastructure providers that help run Meta, or where disclosure is required to comply with law, respond to a valid legal request, protect the safety or security of users or the service, investigate misuse, or protect legal rights. We do not intentionally sell personal information.</p>
 
         <h2>7. Storage, retention, and security</h2>
-        <p>Account information is retained while needed to operate your account and for legitimate security, operational, or legal purposes. Firebase authentication sessions expire after up to 5 days, Discord sessions after up to 7 days, email action links follow Firebase's expiration rules, and OAuth state cookies are short-lived. Browser-stored projects, progress, and preferences can remain until you delete them or clear the browser's site data. Technical logs and backup copies may have different retention periods depending on the system and may be kept where reasonably needed for security, recovery, or legal obligations.</p>
-        <p>Current safeguards include Firebase-managed password authentication, server verification of signed and unrevoked Firebase session cookies, secure HttpOnly cookies, same-origin protection on session-changing requests, and provider-managed abuse protections. No website or storage system can be guaranteed completely secure, so avoid storing secrets or sensitive personal details in your projects or AI prompts.</p>
+        <p>Account information is retained while needed to operate your account and for legitimate security, operational, or legal purposes. Firebase SDK sign-in persists until sign-out or revocation, with short-lived ID tokens; optional Admin sessions expire after up to 5 days, Discord sessions after up to 7 days, email action links follow Firebase's expiration rules, and OAuth state cookies are short-lived. Browser-stored projects, progress, and preferences can remain until you delete them or clear the browser's site data. Technical logs and backup copies may have different retention periods depending on the system and may be kept where reasonably needed for security, recovery, or legal obligations.</p>
+        <p>Current safeguards include Firebase-managed password authentication, server verification of signed Firebase ID tokens and current account state, secure HttpOnly cookies where used, same-origin protection on session-changing requests, and provider-managed abuse protections. No website or storage system can be guaranteed completely secure, so avoid storing secrets or sensitive personal details in your projects or AI prompts.</p>
 
         <h2>8. International processing</h2>
         <p>Meta and its service providers may process information in more than one country, depending on where the service and its infrastructure operate. Privacy laws in those places may differ from the laws where you live. Third-party providers' own policies explain their processing and any applicable safeguards.</p>
@@ -4414,7 +4414,11 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    const emailCheck = fetch('/api/auth/me', { credentials: 'same-origin' })
+    let generation = 0;
+    const check = (hideWhileChecking = true) => {
+    const request = ++generation;
+    if (hideWhileChecking) setStatus('checking');
+    const emailCheck = fetchFirebaseSession()
       .then(async response => {
         if (!response.ok) return null;
         const data = await response.json().catch(() => ({}));
@@ -4432,19 +4436,17 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
       .catch(() => null);
 
     Promise.all([emailCheck, discordCheck]).then(([emailScope, discordScope]) => {
-      if (!active) return;
+      if (!active || request !== generation) return;
       const scope = emailScope || discordScope;
-      const previousScope = currentAccountScope();
-      try {
-        if (scope) localStorage.setItem(ACTIVE_ACCOUNT_KEY, scope);
-        else localStorage.removeItem(ACTIVE_ACCOUNT_KEY);
-      } catch {
-        // If storage is blocked, the page still works with guest-only local state.
-      }
-      if ((scope || 'guest') !== previousScope) window.dispatchEvent(new CustomEvent(ACCOUNT_SCOPE_EVENT));
+      setAccountScope(scope);
       setStatus(scope ? 'signed-in' : 'signed-out');
     });
-    return () => { active = false; };
+    };
+    check();
+    const onIdentityChange = (event: Event) => check((event as CustomEvent<{ identityChanged: boolean }>).detail?.identityChanged === true);
+    window.addEventListener(FIREBASE_AUTH_EVENT, onIdentityChange);
+    const timer = window.setInterval(() => check(false), 60_000);
+    return () => { active = false; window.removeEventListener(FIREBASE_AUTH_EVENT, onIdentityChange); window.clearInterval(timer); };
   }, []);
 
   if (status === 'checking') return <main className="page-container"><p>Checking sign-in…</p></main>;

@@ -1,7 +1,7 @@
 import { getApps, initializeApp } from 'firebase/app';
 import {
   applyActionCode, browserPopupRedirectResolver, createUserWithEmailAndPassword, getAuth,
-  GoogleAuthProvider, inMemoryPersistence, initializeAuth, sendEmailVerification, sendPasswordResetEmail,
+  GoogleAuthProvider, indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence, initializeAuth, onIdTokenChanged, sendEmailVerification, sendPasswordResetEmail,
   signInWithEmailAndPassword, signInWithPopup, signOut, type Auth, type User,
 } from 'firebase/auth';
 import { firebaseUser } from './auth-session';
@@ -26,10 +26,9 @@ function authClient(): Auth {
   if (!firebaseWebConfigured()) throw new AuthFlowError('Email and Google sign-in are not configured yet.');
   const existing = getApps().find(app => app.name === APP_NAME);
   if (existing) return getAuth(existing);
-  // Firebase credentials are exchanged for a server-issued HttpOnly cookie.
-  // Never persist Firebase ID or refresh tokens to browser storage.
+  // Firebase SDK owns browser persistence and token refresh; application code never stores tokens.
   return initializeAuth(initializeApp(webConfig, APP_NAME), {
-    persistence: inMemoryPersistence,
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence],
     popupRedirectResolver: browserPopupRedirectResolver,
   });
 }
@@ -83,6 +82,7 @@ export async function checkAuthOptions() {
   const data = await response.json();
   return {
     firebase: data.firebaseConfigured === true && firebaseWebConfigured(),
+    mode: data.firebaseMode === 'bearer' ? 'bearer' : 'cookie',
     discord: data.discordConfigured === true,
   };
 }
@@ -90,6 +90,8 @@ export async function checkAuthOptions() {
 async function startServerSession(user: User) {
   if (!user.emailVerified) throw new AuthFlowError('Verify your email before signing in. Check your inbox or resend the verification email.', 'email-not-verified');
   const idToken = await user.getIdToken(true);
+  const options = await checkAuthOptions();
+  if (!options.firebase) throw new AuthFlowError('Sign-in is temporarily unavailable.');
   const response = await fetch('/api/auth/session', {
     method: 'POST',
     credentials: 'same-origin',
@@ -101,6 +103,39 @@ async function startServerSession(user: User) {
     if (body.code === 'email-not-verified') throw new AuthFlowError('Verify your email before signing in.', 'email-not-verified');
     throw new AuthFlowError('Could not establish a secure Meta session. Please try again.');
   }
+  return options.mode;
+}
+
+export const FIREBASE_AUTH_EVENT = 'meta-firebase-auth-change';
+
+export function observeFirebaseAuth() {
+  if (!firebaseWebConfigured()) return () => undefined;
+  let lastUid: string | null | undefined;
+  return onIdTokenChanged(authClient(), user => {
+    const uid = user?.uid || null;
+    const identityChanged = lastUid !== uid;
+    lastUid = uid;
+    window.dispatchEvent(new CustomEvent(FIREBASE_AUTH_EVENT, { detail: { identityChanged } }));
+  });
+}
+
+export async function fetchFirebaseSession(): Promise<Response> {
+  const headers = new Headers();
+  if (firebaseWebConfigured()) {
+    const auth = authClient();
+    await auth.authStateReady();
+    const user = auth.currentUser;
+    if (user) {
+      const token = await user.getIdToken();
+      if (auth.currentUser !== user) throw new AuthFlowError('Account changed.');
+      headers.set('Authorization', 'Bearer ' + token);
+    }
+  }
+  return fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers });
+}
+
+export async function clearFirebaseClient() {
+  if (firebaseWebConfigured()) await signOut(authClient());
 }
 
 function actionSettings() {
@@ -113,9 +148,11 @@ export async function signInEmail(email: string, password: string) {
   const auth = authClient();
   try {
     const { user } = await signInWithEmailAndPassword(auth, email.trim(), password);
-    await startServerSession(user);
-  } finally {
+    const mode = await startServerSession(user);
+    if (mode === 'cookie') await signOut(auth);
+  } catch (error) {
     await signOut(auth).catch(() => undefined);
+    throw error;
   }
 }
 
@@ -162,9 +199,11 @@ export async function signInGoogle() {
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
     const { user } = await signInWithPopup(auth, provider);
-    await startServerSession(user);
-  } finally {
+    const mode = await startServerSession(user);
+    if (mode === 'cookie') await signOut(auth);
+  } catch (error) {
     await signOut(auth).catch(() => undefined);
+    throw error;
   }
 }
 

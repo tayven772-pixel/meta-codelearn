@@ -29,3 +29,13 @@ test('the login page uses supported Firebase flows and the SPA deep links surviv
   assert.doesNotMatch(login,/\/api\/auth\/(?:register|login|google|resend-verification|verify)\b/);
   for(const source of ['/projects','/settings','/verify-email','/play','/playground']) assert.ok(config.rewrites.some(rule=>rule.source===source),source);
 });
+
+test('SDK token refresh rechecks server without clearing same-account scope or unmounting protected work',()=>{
+  const client=readFileSync(new URL('../src/firebase-client.ts',import.meta.url),'utf8');
+  assert.match(client,/identityChanged = lastUid !== uid/);
+  assert.match(app,/detail\?\.identityChanged\) setAccountScope\(null\)/);
+  assert.match(app,/check\(\(event as CustomEvent<\{ identityChanged: boolean \}>\)\.detail\?\.identityChanged === true\)/);
+  assert.match(app,/if \(hideWhileChecking\) setStatus\('checking'\)/);
+  assert.match(app,/setStatus\(scope \? 'signed-in' : 'signed-out'\)/);
+  assert.doesNotMatch(app,/localStorage\.getItem\(ACTIVE_ACCOUNT_KEY\)/);
+});

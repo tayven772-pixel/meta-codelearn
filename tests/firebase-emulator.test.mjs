@@ -8,6 +8,9 @@ import {
 } from 'firebase/auth';
 import { initializeApp as initAdmin, deleteApp as deleteAdmin } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import jwt from 'jsonwebtoken';
+import { generateKeyPairSync } from 'node:crypto';
+import { createKeylessVerifier, keylessConfig } from '../lib/firebase-keyless.js';
 import { createFirebaseHandlers, firebaseAdminAvailable, SESSION_COOKIE } from '../lib/firebase-auth.js';
 
 const host=process.env.META_TEST_FIREBASE_EMULATOR;
@@ -41,6 +44,31 @@ test('Firebase SDK emulator: register, resend, verify, reset, Google identity, s
     verifySessionCookie:(token,revoked)=>admin.verifySessionCookie(unwrap(token),revoked),
   };
   const handler=createFirebaseHandlers({env:{APP_ORIGIN:safeOrigin},getAuth:()=>adapter,isConfigured:()=>true});
+  // Exercise keyless verification against the real emulator's account lookup.
+  // The emulator deliberately emits unsigned tokens, so ONLY the test boundary
+  // signs their exact claims with a temporary RSA test key. The real verifier
+  // still requires RS256 and executes production claim and lookup validation.
+  const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const keylessEnv = { APP_ORIGIN:safeOrigin, FIREBASE_PROJECT_ID:projectId, VITE_FIREBASE_PROJECT_ID:projectId, VITE_FIREBASE_API_KEY:'fake-api-key' };
+  const originals = new Map();
+  const verifyKeyless = createKeylessVerifier({
+    config:keylessConfig(keylessEnv),
+    fetcher: async (url, options) => {
+      if (url.includes('/metadata/x509/')) return Response.json({test:keys.publicKey.export({type:'spki',format:'pem'}).toString()}, {headers:{'cache-control':'max-age=3600'}});
+      const token = JSON.parse(options.body).idToken;
+      return fetch('http://'+host+'/identitytoolkit.googleapis.com/v1/accounts:lookup?key=fake-api-key', {
+        method:'POST', headers:{'content-type':'application/json'},body:JSON.stringify({idToken:originals.get(token)})
+      });
+    }
+  });
+  async function mappedToken(user) {
+    const original = await user.getIdToken(true);
+    const claims = jwt.decode(original);
+    const signed = jwt.sign(claims, keys.privateKey, {algorithm:'RS256',keyid:'test'});
+    originals.set(signed, original);
+    return signed;
+  }
+
   function mockResponse(){
     return { statusCode:200, headers:{}, body:null, setHeader(k,v){this.headers[k.toLowerCase()]=v;},status(n){this.statusCode=n;return this;},json(data){this.body=data;return this;} };
   }
@@ -57,6 +85,7 @@ test('Firebase SDK emulator: register, resend, verify, reset, Google identity, s
   try {
     const {user}=await createUserWithEmailAndPassword(client,email,pw);
     assert.equal(user.emailVerified,false);
+    await assert.rejects(() => mappedToken(user).then(verifyKeyless));
     assert.equal((await login(user)).statusCode,403);
     await sendEmailVerification(user);
     await sendEmailVerification(user);
@@ -66,6 +95,8 @@ test('Firebase SDK emulator: register, resend, verify, reset, Google identity, s
     await signOut(client);
     const verified=(await signInWithEmailAndPassword(client,email,pw)).user;
     assert.equal(verified.emailVerified,true);
+    const keylessToken = await mappedToken(verified);
+    assert.equal((await verifyKeyless(keylessToken)).uid,verified.uid);
     const session=await login(verified);
     assert.equal(session.statusCode,200);
     assert.equal(session.body.user.id,verified.uid);
@@ -74,6 +105,7 @@ test('Firebase SDK emulator: register, resend, verify, reset, Google identity, s
     assert.equal((await me(cookie)).body.authenticated,true);
     // Revoke by disabling the emulator user; no live account is touched.
     await admin.updateUser(verified.uid,{disabled:true});
+    await assert.rejects(() => verifyKeyless(keylessToken));
     assert.equal((await me(cookie)).body.authenticated,false);
     await admin.updateUser(verified.uid,{disabled:false});
     await signOut(client);
@@ -92,6 +124,7 @@ test('Firebase SDK emulator: register, resend, verify, reset, Google identity, s
       sub:'local-google-subject-'+Date.now(),email:googleEmail,email_verified:true,
     })))).user;
     assert.equal(google.emailVerified,true);
+    assert.equal((await verifyKeyless(await mappedToken(google))).uid,google.uid);
     const googleSession=await login(google);
     assert.equal(googleSession.statusCode,200);
     assert.equal(googleSession.body.user.signInProvider,'google.com');
