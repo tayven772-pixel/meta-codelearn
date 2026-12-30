@@ -1828,6 +1828,7 @@ html[data-reduced-motion='true'] *::after {
 .login-divider::before, .login-divider::after { content: ''; height: 1px; flex: 1; background: hsl(var(--border)); }
 .login-provider { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 12px; position: relative; border: 1px solid hsl(var(--border)); border-radius: 9px; padding: 0 15px; color: hsl(var(--foreground)); background: transparent; font: inherit; font-size: 12px; font-weight: 650; text-decoration: none; cursor: pointer; }
 .login-provider + .login-provider { margin-top: 10px; }
+.login-provider:disabled, .login-submit:disabled, .login-text-button:disabled { opacity: .55; cursor: not-allowed; }
 .login-provider > svg:first-child { width: 20px; height: 20px; }
 .login-provider > svg:last-child { position: absolute; right: 14px; color: hsl(var(--muted-foreground)); opacity: .7; }
 .login-provider:hover { border-color: #3b70f5; background: hsl(var(--background)); }
