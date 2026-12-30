@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { languageFor, languages, lessonFor, lessons, type LearnerSkillLevel, type Lesson, type Progress } from './data/academy';
 import { getProgressionStats, learnerSkillLevels } from './data/progression';
+import { Typewriter } from './components/Typewriter';
 const CodePlaygroundPage = lazy(() => import('./CodePlayground'));
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
 const MetaAIPage = lazy(() => import('./MetaAIPage'));
@@ -361,14 +362,6 @@ function ThemeProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const updateSeason = () => {
-      const now = new Date();
-      // Christmas styling runs Dec 1–26 in the visitor's local time.
-      const christmas = now.getMonth() === 11 && now.getDate() >= 1 && now.getDate() <= 26;
-      document.documentElement.dataset.season = christmas ? 'christmas' : 'normal';
-    };
-    updateSeason();
-    const seasonTimer = window.setInterval(updateSeason, 60 * 60 * 1000);
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
     try {
@@ -376,7 +369,6 @@ function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       // Keep the selected theme for this session when storage is unavailable.
     }
-    return () => window.clearInterval(seasonTimer);
   }, [theme]);
 
   useEffect(() => {
@@ -728,12 +720,6 @@ function AppShell({ children, showBottomNav = true, showHeader = true }: { child
   return (
     <div className="app-shell">
       {showHeader && <Header progressCount={progress.completedLessonIds.length} />}
-      {showHeader && document.documentElement.dataset.season === 'christmas' && (
-        <div className="holiday-banner" role="note" aria-label="Christmas season theme">
-          <span className="holiday-badge" aria-hidden="true">✦</span>
-          <span><strong>Meta Code Holiday Season</strong> · Learn, build, and make something brilliant this Christmas</span>
-        </div>
-      )}
       {children}
       {showBottomNav && (
         <nav className="bottom-workspace-nav" aria-label="Main navigation">
@@ -800,12 +786,7 @@ function HomePage() {
               <span className="hero-typewriter-visual" aria-hidden="true">
                 <span>Make </span>
                 <span className="hero-typewriter-rotator">
-                  <span className="hero-typewriter-word typewriter-games">games</span>
-                  <span className="hero-typewriter-word typewriter-websites">websites</span>
-                  <span className="hero-typewriter-word typewriter-apps">apps</span>
-                  <span className="hero-typewriter-word typewriter-ai-tools">AI tools</span>
-                  <span className="hero-typewriter-word typewriter-roblox">Roblox games</span>
-                  <span className="hero-typewriter-word typewriter-minecraft">Minecraft mods</span>
+                  <Typewriter />
                 </span>
               </span>
             </p>
@@ -2903,12 +2884,7 @@ function LoginPage() {
             <span className="hero-typewriter-visual login-typewriter-visual">
               <span className="hero-typewriter-sr-only">games, websites, apps, AI tools, Roblox games, and Minecraft mods.</span>
               <span className="hero-typewriter-rotator" aria-hidden="true">
-                <span className="hero-typewriter-word typewriter-games">games</span>
-                <span className="hero-typewriter-word typewriter-websites">websites</span>
-                <span className="hero-typewriter-word typewriter-apps">apps</span>
-                <span className="hero-typewriter-word typewriter-ai-tools">AI tools</span>
-                <span className="hero-typewriter-word typewriter-roblox">Roblox games</span>
-                <span className="hero-typewriter-word typewriter-minecraft">Minecraft mods</span>
+                <Typewriter />
               </span>
             </span>
             <span aria-hidden="true">.</span>
