@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { languageFor, languages, lessonFor, lessons, type LearnerSkillLevel, type Lesson, type Progress } from './data/academy';
 import { getProgressionStats, learnerSkillLevels } from './data/progression';
+import { Typewriter } from './components/Typewriter';
 const CodePlaygroundPage = lazy(() => import('./CodePlayground'));
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
 const MetaAIPage = lazy(() => import('./MetaAIPage'));
@@ -785,12 +786,7 @@ function HomePage() {
               <span className="hero-typewriter-visual" aria-hidden="true">
                 <span>Make </span>
                 <span className="hero-typewriter-rotator">
-                  <span className="hero-typewriter-word typewriter-games">games</span>
-                  <span className="hero-typewriter-word typewriter-websites">websites</span>
-                  <span className="hero-typewriter-word typewriter-apps">apps</span>
-                  <span className="hero-typewriter-word typewriter-ai-tools">AI tools</span>
-                  <span className="hero-typewriter-word typewriter-roblox">Roblox games</span>
-                  <span className="hero-typewriter-word typewriter-minecraft">Minecraft mods</span>
+                  <Typewriter />
                 </span>
               </span>
             </p>
@@ -2888,12 +2884,7 @@ function LoginPage() {
             <span className="hero-typewriter-visual login-typewriter-visual">
               <span className="hero-typewriter-sr-only">games, websites, apps, AI tools, Roblox games, and Minecraft mods.</span>
               <span className="hero-typewriter-rotator" aria-hidden="true">
-                <span className="hero-typewriter-word typewriter-games">games</span>
-                <span className="hero-typewriter-word typewriter-websites">websites</span>
-                <span className="hero-typewriter-word typewriter-apps">apps</span>
-                <span className="hero-typewriter-word typewriter-ai-tools">AI tools</span>
-                <span className="hero-typewriter-word typewriter-roblox">Roblox games</span>
-                <span className="hero-typewriter-word typewriter-minecraft">Minecraft mods</span>
+                <Typewriter />
               </span>
             </span>
             <span aria-hidden="true">.</span>

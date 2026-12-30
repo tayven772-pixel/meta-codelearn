@@ -40,8 +40,8 @@ jobs:
       - name: Type-check frontend
         run: npx tsc --noEmit
 
-      - name: Verify regular theme regression checks
-        run: node --test tests/theme-regression.test.mjs
+      - name: Verify frontend regression checks
+        run: node --experimental-strip-types --test tests/*.test.mjs
 
       - name: Build production website
         run: npm run build

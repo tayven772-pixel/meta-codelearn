@@ -2677,89 +2677,19 @@ html[data-reduced-motion='true'] *::after {
   white-space: nowrap;
   border: 0;
 }
-.hero-typewriter-visual { display: inline-flex; align-items: baseline; gap: .18em; }
-.hero-typewriter-rotator {
-  display: inline-grid;
-  grid-template-columns: 15ch;
-  width: 15ch;
-  height: 1.25em;
-  align-items: baseline;
-  vertical-align: baseline;
-}
+/* A single inline word uses its real glyph widths. Only its own caret blinks. */
+.hero-typewriter-visual, .hero-typewriter-rotator { display: inline; }
 .hero-typewriter-word {
-  grid-area: 1 / 1;
-  justify-self: start;
-  width: max-content;
-  max-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  padding-right: 2px;
-  border-right: 2px solid var(--brand);
-  box-sizing: content-box;
-  opacity: 0;
-  will-change: max-width;
+  border-inline-end: 2px solid hsl(var(--primary));
+  padding-inline-end: .08em;
+  animation: hero-typewriter-caret 900ms step-end infinite;
 }
-.typewriter-games { animation: hero-typewriter-games 18s infinite; }
-.typewriter-websites { animation: hero-typewriter-websites 18s infinite; }
-.typewriter-apps { animation: hero-typewriter-apps 18s infinite; }
-.typewriter-ai-tools { animation: hero-typewriter-ai-tools 18s infinite; }
-.typewriter-roblox { animation: hero-typewriter-roblox 18s infinite; }
-.typewriter-minecraft { animation: hero-typewriter-minecraft 18s infinite; }
-@keyframes hero-typewriter-games {
-  0% { max-width: 0; opacity: 1; animation-timing-function: steps(5, end); }
-  3.4% { max-width: 5ch; opacity: 1; }
-  12% { max-width: 5ch; opacity: 1; animation-timing-function: steps(5, end); }
-  15% { max-width: 0; opacity: 1; }
-  16.666% { max-width: 0; opacity: 0; }
-  100% { max-width: 0; opacity: 0; }
-}
-@keyframes hero-typewriter-websites {
-  0% { max-width: 0; opacity: 0; }
-  16.666% { max-width: 0; opacity: 1; animation-timing-function: steps(8, end); }
-  21.166% { max-width: 8ch; opacity: 1; }
-  28.666% { max-width: 8ch; opacity: 1; animation-timing-function: steps(8, end); }
-  31.666% { max-width: 0; opacity: 1; }
-  33.333% { max-width: 0; opacity: 0; }
-  100% { max-width: 0; opacity: 0; }
-}
-@keyframes hero-typewriter-apps {
-  0% { max-width: 0; opacity: 0; }
-  33.333% { max-width: 0; opacity: 1; animation-timing-function: steps(4, end); }
-  35.633% { max-width: 4ch; opacity: 1; }
-  45.333% { max-width: 4ch; opacity: 1; animation-timing-function: steps(4, end); }
-  47.633% { max-width: 0; opacity: 1; }
-  50% { max-width: 0; opacity: 0; }
-  100% { max-width: 0; opacity: 0; }
-}
-@keyframes hero-typewriter-ai-tools {
-  0% { max-width: 0; opacity: 0; }
-  50% { max-width: 0; opacity: 1; animation-timing-function: steps(8, end); }
-  54.5% { max-width: 8ch; opacity: 1; }
-  62% { max-width: 8ch; opacity: 1; animation-timing-function: steps(8, end); }
-  65% { max-width: 0; opacity: 1; }
-  66.666% { max-width: 0; opacity: 0; }
-  100% { max-width: 0; opacity: 0; }
-}
-@keyframes hero-typewriter-roblox {
-  0% { max-width: 0; opacity: 0; }
-  66.666% { max-width: 0; opacity: 1; animation-timing-function: steps(12, end); }
-  73.366% { max-width: 12ch; opacity: 1; }
-  78.666% { max-width: 12ch; opacity: 1; animation-timing-function: steps(12, end); }
-  81.666% { max-width: 0; opacity: 1; }
-  83.333% { max-width: 0; opacity: 0; }
-  100% { max-width: 0; opacity: 0; }
-}
-@keyframes hero-typewriter-minecraft {
-  0% { max-width: 0; opacity: 0; }
-  83.333% { max-width: 0; opacity: 1; animation-timing-function: steps(14, end); }
-  91.133% { max-width: 14ch; opacity: 1; }
-  95.333% { max-width: 14ch; opacity: 1; animation-timing-function: steps(14, end); }
-  98.333% { max-width: 0; opacity: 1; }
-  100% { max-width: 0; opacity: 0; }
+@keyframes hero-typewriter-caret {
+  0%, 49% { border-color: hsl(var(--primary)); }
+  50%, 100% { border-color: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-typewriter-word { animation: none !important; will-change: auto; border-right: 0; opacity: 0; }
-  .hero-typewriter-word.typewriter-games { max-width: 5ch; opacity: 1; }
+  .hero-typewriter-word { animation: none !important; border-inline-end: 0; padding-inline-end: 0; }
 }
 @media (max-width: 850px) {
   .hero-typewriter { font-size: clamp(19px, 3.2vw, 24px); margin-bottom: 15px; }
