@@ -390,3 +390,10 @@
   .course-page .button-primary, .course-page .button-secondary { transition: none; }
   .course-page .button-primary:hover, .course-page .button-primary:active { transform: none; }
 }
+
+.worked-example-actions,.worked-example-result {padding: 12px 16px;min-width:0;}
+.worked-example-actions .button-secondary {max-width:100%;white-space:normal;}
+.worked-example-actions .course-footnote,.worked-example-result .course-footnote {color:var(--course-code-muted);margin:8px 0;}
+.worked-example-result {border-top:1px solid var(--course-line);}
+.worked-example-result .code-block {margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;}
+.worked-example-result .course-web-preview {height:220px;margin-top:8px;}
