@@ -3,16 +3,16 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Preview or create missing server resources'
+        description: 'Preview/create resources or preview/archive redundant channels'
         type: choice
-        options: [dry-run, apply]
+        options: [dry-run, apply, simplify-dry-run, simplify-apply]
         default: dry-run
       guild_id:
-        description: 'Optional verified exact Meta Code guild ID (required if multiple matches)'
+        description: 'Optional for initial setup; exact verified guild ID required for simplify modes'
         type: string
         required: false
       confirmation:
-        description: 'For apply, type PROVISION_META_CODE'
+        description: 'For creation apply, type PROVISION_META_CODE; for archive apply, type SIMPLIFY_META_CODE'
         type: string
         required: false
 permissions:
