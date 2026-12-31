@@ -1,60 +1,139 @@
-import { currentAccountScope } from './auth-session';
+import { ACCOUNT_SCOPE_EVENT, currentAccountScope } from './auth-session';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
-import { ArrowLeft, Bot, Code2, LoaderCircle, Send, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, Bot, CircleAlert, LoaderCircle, LockKeyhole, Send, Sparkles } from 'lucide-react';
+import './meta-ai.css';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
-type Project = { id: string; name: string; type?: string; files?: Record<string, string>; messages?: Array<{ role: string; content: string }> };
+type Project = { id: string; name: string; type?: string; files?: Record<string, string> };
+type Access = 'checking' | 'allowed' | 'signed-out' | 'denied' | 'unavailable';
 
-function loadProjects(): Project[] {
+function loadProjects(scope: string): Project[] {
   try {
-    const scope = currentAccountScope();
-    const key = scope === 'guest' ? 'meta-projects-v2' : `meta-projects-v2:${scope}`;
-    const value = JSON.parse(localStorage.getItem(key) || '[]');
+    if (scope === 'guest') return [];
+    const value = JSON.parse(localStorage.getItem(`meta-projects-v2:${scope}`) || '[]');
     return Array.isArray(value) ? value.filter(item => item && typeof item.id === 'string' && typeof item.name === 'string') : [];
   } catch { return []; }
 }
 
+function accessFailure(status: number): Access {
+  if (status === 401) return 'signed-out';
+  if (status === 403) return 'denied';
+  return 'unavailable';
+}
+
 export default function MetaAIPage() {
-  const [access, setAccess] = useState<'checking' | 'allowed' | 'denied'>('checking');
-  const [enabled, setEnabled] = useState(false);
-  const [model, setModel] = useState('');
-  const [provider, setProvider] = useState('Ollama');
-  const [projects] = useState<Project[]>(loadProjects);
+  const [access, setAccess] = useState<Access>('checking');
+  const [connection, setConnection] = useState<{ enabled: boolean; provider: string; model: string } | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const approvedScope = useRef<string | null>(null);
+  const generation = useRef(0);
+  const statusAbort = useRef<AbortController | null>(null);
+  const chatAbort = useRef<AbortController | null>(null);
   const selectedProject = useMemo(() => projects.find(project => project.id === projectId), [projects, projectId]);
+  const ready = access === 'allowed' && connection?.enabled === true && approvedScope.current === currentAccountScope();
+
+  function clearPrivateState() {
+    approvedScope.current = null;
+    setBusy(false);
+    setError('');
+    setConnection(null);
+    setProjects([]);
+    setProjectId('');
+    setMessages([]);
+    setInput('');
+  }
+
+  function invalidateAndRecheck() {
+    // Invalidate the authorization synchronously, before any stale promise or
+    // submit handler can access the previously approved account's project data.
+    ++generation.current;
+    statusAbort.current?.abort();
+    chatAbort.current?.abort();
+    chatAbort.current = null;
+    clearPrivateState();
+    setAccess('checking');
+    setAttempt(value => value + 1);
+  }
+
+  useEffect(() => {
+    window.addEventListener(ACCOUNT_SCOPE_EVENT, invalidateAndRecheck);
+    return () => {
+      window.removeEventListener(ACCOUNT_SCOPE_EVENT, invalidateAndRecheck);
+      ++generation.current;
+      approvedScope.current = null;
+      statusAbort.current?.abort();
+      chatAbort.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/auth/admin/ai/status', { credentials: 'same-origin', cache: 'no-store' })
+    const scope = currentAccountScope();
+    if (scope === 'guest') {
+      clearPrivateState();
+      setAccess('signed-out');
+      return;
+    }
+    const request = ++generation.current;
+    const abort = new AbortController();
+    statusAbort.current = abort;
+    const isCurrent = () => active && !abort.signal.aborted &&
+      request === generation.current && scope === currentAccountScope();
+    fetch('/api/auth/admin/ai/status', { credentials: 'same-origin', cache: 'no-store', signal: abort.signal })
       .then(async response => {
-        const data = await response.json().catch(() => ({}));
-        if (!active) return;
+        if (!isCurrent()) return;
         if (!response.ok) {
-          setAccess('denied');
-          setError(response.status === 401 ? 'Sign in with the Meta Code owner account to use this private test.' : 'This account is not allowed to use the private Meta AI test.');
+          clearPrivateState();
+          setAccess(accessFailure(response.status));
           return;
         }
+        const data = await response.json().catch(() => null);
+        if (!isCurrent()) return;
+        // A 2xx HTML/error fallback is not an authorization grant.
+        if (!data || typeof data.enabled !== 'boolean') {
+          clearPrivateState();
+          setAccess('unavailable');
+          return;
+        }
+        approvedScope.current = scope;
+        setConnection({
+          enabled: data.enabled,
+          model: typeof data.model === 'string' ? data.model : '',
+          provider: typeof data.provider === 'string' ? data.provider : '',
+        });
         setAccess('allowed');
-        setEnabled(Boolean(data.enabled));
-        setModel(typeof data.model === 'string' ? data.model : '');
-        setProvider(typeof data.provider === 'string' ? data.provider : 'Ollama');
+        setProjects(data.enabled ? loadProjects(scope) : []);
       })
-      .catch(() => { if (active) { setAccess('denied'); setError('Could not verify access. Check your connection and try again.'); } });
-    return () => { active = false; };
-  }, []);
+      .catch(() => {
+        if (isCurrent()) { clearPrivateState(); setAccess('unavailable'); }
+      });
+    return () => { active = false; abort.abort(); };
+  }, [attempt]);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, busy]);
+  useEffect(() => {
+    if (messages.length || busy) bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [messages, busy]);
+
+  function retry() { invalidateAndRecheck(); }
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
     const prompt = input.trim();
-    if (!prompt || busy || access !== 'allowed') return;
+    const scope = currentAccountScope();
+    if (!prompt || busy || !ready || scope === 'guest' || approvedScope.current !== scope || chatAbort.current) return;
+    const request = generation.current;
+    const abort = new AbortController();
+    chatAbort.current = abort;
+    const isCurrent = () => !abort.signal.aborted && request === generation.current &&
+      approvedScope.current === scope && currentAccountScope() === scope;
     setInput('');
     setError('');
     const context = selectedProject ? [
@@ -62,65 +141,94 @@ export default function MetaAIPage() {
       'Name: ' + selectedProject.name,
       'Type: ' + String(selectedProject.type || 'unspecified'),
       'Files:',
-      ...Object.entries(selectedProject.files || {}).slice(0, 30).map(([name, content]) => '\n--- ' + name + ' ---\n' + String(content).slice(0, 12000))
-    ].join('\n').slice(0, 30000) : '';
-    const next = [...messages, { role: 'user' as const, content: context ? prompt + '\n\n' + context : prompt }];
+      ...Object.entries(selectedProject.files || {}).slice(0, 30).map(([name, content]) => '\n--- ' + name + ' ---\n' + String(content).slice(0, 12000)),
+    ].join('\n').slice(0, Math.max(0, 12000 - prompt.length - 2)) : '';
+    // Match the legacy endpoint's 24-message and 12,000-character limits.
+    const next = [...messages, { role: 'user' as const, content: prompt }];
+    const requestMessages = [...messages.slice(-22).map(message => ({ ...message, content: message.content.slice(0, 12000) })),
+      { role: 'user', content: context ? prompt + '\n\n' + context : prompt }];
     setMessages(next);
     setBusy(true);
     try {
       const response = await fetch('/api/auth/admin/ai/chat', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ messages: next })
+        cache: 'no-store',
+        signal: abort.signal,
+        headers: { 'content-type': 'application/json', 'X-Meta-CSRF': '1' },
+        body: JSON.stringify({ messages: requestMessages }),
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'The AI request failed.');
-      setMessages(current => [...current, { role: 'assistant', content: String(data.answer || '') }]);
+      if (!isCurrent()) return;
+      if (response.status === 401 || response.status === 403 || response.status >= 500) {
+        clearPrivateState();
+        setAccess(accessFailure(response.status));
+        return;
+      }
+      const data = await response.json().catch(() => null);
+      if (!isCurrent()) return;
+      if (!response.ok || typeof data?.answer !== 'string' || !data.answer.trim()) {
+        throw new Error(response.status === 429 ? 'Too many requests. Wait a moment and try again.' : 'The AI service could not answer this request. Please try again.');
+      }
+      setMessages(current => [...current, { role: 'assistant', content: data.answer }]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The AI request failed.');
-    } finally { setBusy(false); }
+      if (!isCurrent()) return;
+      setError(err instanceof Error && err.message !== 'Failed to fetch' ? err.message : 'The AI service could not be reached. Please try again.');
+      setInput(prompt);
+      setMessages(messages);
+    } finally {
+      if (chatAbort.current === abort) chatAbort.current = null;
+      if (isCurrent()) setBusy(false);
+    }
   }
 
-  return <div className="app-shell">
-    <header className="topbar">
-      <Link href="/" className="brand"><span className="brand-mark"><Code2 aria-hidden="true" /></span><span>Meta Code</span></Link>
-      <Link href="/projects" className="top-links">Projects</Link>
-    </header>
-    <main style={{ width: 'min(980px, calc(100% - 32px))', margin: '28px auto 56px' }}>
-      <Link href="/projects" className="button-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 20 }}><ArrowLeft size={16} /> Back to projects</Link>
-      <section className="admin-publishing-guide" style={{ marginBottom: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span className="brand-mark"><Bot aria-hidden="true" /></span>
-          <div><p className="section-kicker">Private owner preview</p><h1 style={{ margin: 0 }}>Meta AI</h1><p style={{ margin: '6px 0 0' }}>Coding help for your Meta Code projects.</p></div>
-        </div>
-        <p style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 16 }}><ShieldCheck size={17} /> Only accounts listed in the server-side META_ADMIN_EMAILS setting can use this test.</p>
-        {access === 'checking' && <p>Checking owner access…</p>}
-        {access === 'denied' && <p role="alert">{error}</p>}
-        {access === 'allowed' && !enabled && <p role="status">Access verified, but Ollama is not configured yet. Set OLLAMA_BASE_URL and OLLAMA_MODEL in the auth service environment.</p>}
-        {access === 'allowed' && enabled && <p role="status"><Sparkles size={15} style={{ verticalAlign: 'middle' }} /> Connected to {provider}{model ? ' · ' + model : ''}</p>}
-      </section>
-      {access === 'allowed' && <section className="admin-publishing-guide">
-        <label style={{ display: 'block', marginBottom: 12 }}><strong>Project context (optional)</strong>
-          <select value={projectId} onChange={event => setProjectId(event.target.value)} style={{ display: 'block', width: '100%', marginTop: 8, padding: 12, border: '1px solid hsl(var(--border))', borderRadius: 10, background: 'hsl(var(--card))' }}>
-            <option value="">Chat without a project</option>
-            {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-          </select>
-        </label>
-        {selectedProject && <p style={{ color: 'hsl(var(--muted-foreground))' }}>The AI will receive the selected project's locally saved files as context. It will not modify the project automatically.</p>}
-        <div role="log" aria-live="polite" aria-label="AI conversation" style={{ minHeight: 280, maxHeight: '55dvh', overflowY: 'auto', padding: 14, border: '1px solid hsl(var(--border))', borderRadius: 12, marginBottom: 14 }}>
-          {!messages.length && <div style={{ padding: '42px 12px', textAlign: 'center' }}><Bot size={32} style={{ margin: '0 auto 12px' }} /><h2>What are you building?</h2><p>Ask for coding help, debugging advice, or an explanation of your project.</p></div>}
-          {messages.map((message, index) => <div key={index} style={{ marginBottom: 14, padding: 12, borderRadius: 10, background: message.role === 'user' ? 'hsl(var(--secondary))' : 'hsl(var(--muted))', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><strong>{message.role === 'user' ? 'You' : 'Meta AI'}</strong><div style={{ marginTop: 6 }}>{message.content}</div></div>)}
-          {busy && <p><LoaderCircle size={16} style={{ verticalAlign: 'middle' }} /> Meta AI is thinking…</p>}
-          <div ref={bottomRef} />
-        </div>
-        {error && access === 'allowed' && <p role="alert" style={{ color: 'hsl(var(--destructive))' }}>{error}</p>}
-        <form onSubmit={sendMessage} style={{ display: 'flex', gap: 10, alignItems: 'end' }}>
-          <textarea value={input} onChange={event => setInput(event.target.value)} maxLength={8000} rows={3} placeholder="Ask Meta AI to explain, debug, or help build something…" disabled={busy || !enabled} style={{ flex: 1, minWidth: 0, padding: 12, resize: 'vertical', border: '1px solid hsl(var(--border))', borderRadius: 10, background: 'hsl(var(--card))' }} />
-          <button type="submit" className="button-primary" disabled={busy || !enabled || !input.trim()} aria-label="Send message"><Send size={17} /> Send</button>
-        </form>
-        <p style={{ color: 'hsl(var(--muted-foreground))', fontSize: 12 }}>Test mode only. Conversation history stays in this page session; project files are sent to the configured model provider when you submit a message.</p>
-      </section>}
-    </main>
-  </div>;
+  const statusTitle = access === 'checking' ? 'Checking availability'
+    : access === 'signed-out' ? 'Sign in required'
+    : access === 'denied' ? 'Access restricted'
+    : 'Meta AI is temporarily unavailable';
+  const statusDetail = access === 'checking' ? 'Verifying service availability and account access.'
+    : access === 'signed-out' ? 'Sign in again to verify your access.'
+    : access === 'denied' ? 'This feature is restricted to authorized accounts.'
+    : 'The AI service is not connected right now. Your projects and learning progress are unaffected.';
+
+  return <main className="meta-ai-page page-container">
+    <Link href="/projects" className="meta-ai-back"><ArrowLeft size={17} aria-hidden="true" /> Back to projects</Link>
+    <section className="meta-ai-hero">
+      <span className="meta-ai-icon"><Bot size={30} strokeWidth={1.8} aria-hidden="true" /></span>
+      <div>
+        <p className="section-kicker">Project workspace</p>
+        <h1>Meta AI</h1>
+        <p>Ask questions, explore code and get help with your projects.</p>
+      </div>
+    </section>
+
+    {!ready && <section className="meta-ai-surface meta-ai-status" aria-live="polite">
+      <span className="meta-ai-status-icon">{access === 'checking' ? <LoaderCircle className="meta-ai-spinner" aria-hidden="true" /> : access === 'denied' || access === 'signed-out' ? <LockKeyhole aria-hidden="true" /> : <CircleAlert aria-hidden="true" />}</span>
+      <h2>{statusTitle}</h2>
+      <p>{statusDetail}</p>
+      {access === 'signed-out' ? <Link href="/sign-in?next=%2Fai" className="button-primary">Sign in</Link> : access !== 'checking' && access !== 'denied' && <button type="button" className="button-primary" onClick={retry}>Check again</button>}
+      {access !== 'checking' && <Link href="/projects" className="meta-ai-back">Return to projects <ArrowLeft size={15} aria-hidden="true" /></Link>}
+    </section>}
+
+    {ready && <section className="meta-ai-surface meta-ai-chat">
+      <div className="meta-ai-connection" role="status"><Sparkles size={16} aria-hidden="true" /> Connected{connection.provider ? ' to ' + connection.provider : ''}{connection.model ? ' · ' + connection.model : ''}</div>
+      <label className="meta-ai-project-label" htmlFor="meta-ai-project">Project context <span>Optional</span></label>
+      <select id="meta-ai-project" className="meta-ai-field" value={projectId} onChange={event => setProjectId(event.target.value)} disabled={busy}>
+        <option value="">Chat without a project</option>
+        {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+      </select>
+      {selectedProject && <p className="meta-ai-note">The configured model provider will receive up to the supported amount of the selected project's locally saved files when you send a message. It will not modify the project automatically.</p>}
+      <div className="meta-ai-log" role="log" aria-live="polite" aria-label="AI conversation">
+        {!messages.length && <div className="meta-ai-empty"><Bot size={36} strokeWidth={1.6} aria-hidden="true" /><h2>What are you building?</h2><p>Ask for coding help, debugging advice, or an explanation of your project.</p></div>}
+        {messages.map((message, index) => <div key={index} className={`meta-ai-message meta-ai-message-${message.role}`}><strong>{message.role === 'user' ? 'You' : 'Meta AI'}</strong><div>{message.content}</div></div>)}
+        {busy && <p className="meta-ai-thinking"><LoaderCircle size={16} className="meta-ai-spinner" aria-hidden="true" /> Meta AI is thinking…</p>}
+        <div ref={bottomRef} />
+      </div>
+      {error && <p role="alert" className="meta-ai-error">{error}</p>}
+      <form className="meta-ai-compose" onSubmit={sendMessage}>
+        <textarea aria-label="Message Meta AI" className="meta-ai-field" value={input} onChange={event => setInput(event.target.value)} maxLength={8000} rows={3} placeholder="Ask Meta AI to explain, debug, or help build something…" disabled={busy} />
+        <button type="submit" className="button-primary" disabled={busy || !input.trim()} aria-label="Send message"><Send size={17} aria-hidden="true" /> Send</button>
+      </form>
+      <p className="meta-ai-note">Conversation history stays in this page session. Never include API keys, passwords or other sensitive information in a message or selected project.</p>
+    </section>}
+  </main>;
 }

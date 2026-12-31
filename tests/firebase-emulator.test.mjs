@@ -10,6 +10,7 @@ import { initializeApp as initAdmin, deleteApp as deleteAdmin } from 'firebase-a
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import jwt from 'jsonwebtoken';
 import { generateKeyPairSync } from 'node:crypto';
+import { saveVerifiedDisplayName } from '../src/lib/firebase-profile.ts';
 import { createKeylessVerifier, keylessConfig } from '../lib/firebase-keyless.js';
 import { createFirebaseHandlers, firebaseAdminAvailable, SESSION_COOKIE } from '../lib/firebase-auth.js';
 
@@ -97,6 +98,15 @@ test('Firebase SDK emulator: register, resend, verify, reset, Google identity, s
     assert.equal(verified.emailVerified,true);
     const keylessToken = await mappedToken(verified);
     assert.equal((await verifyKeyless(keylessToken)).uid,verified.uid);
+    // Real SDK profile update using the actual verified emulator account.
+    const readCurrent = async () => {
+      const token = await verifyKeyless(await mappedToken(client.currentUser));
+      return { id:token.uid, email:token.email, verified:true, provider:'firebase', signInProvider:'password', displayName:token.name || null };
+    };
+    const saved = await saveVerifiedDisplayName(client, readCurrent, verified.uid, 'Local test name');
+    assert.equal(saved.displayName,'Local test name');
+    assert.equal((await admin.getUser(verified.uid)).displayName,'Local test name');
+
     const session=await login(verified);
     assert.equal(session.statusCode,200);
     assert.equal(session.body.user.id,verified.uid);
