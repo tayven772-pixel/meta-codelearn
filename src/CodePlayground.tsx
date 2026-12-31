@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Code2, Download, Play, RotateCcw, Save, Sparkles } from 'lucide-react';
 import { Link } from 'wouter';
 import './code-playground.css';
+import { ACCOUNT_SCOPE_EVENT, currentAccountScope } from './auth-session';
 
 type EditorTab = 'html' | 'css' | 'js';
 
@@ -12,9 +13,9 @@ const STARTER = {
   js: 'const button = document.querySelector("#try-button");\nconst message = document.querySelector("#message");\n\nbutton.addEventListener("click", () => {\n  message.textContent = "Nice work — your JavaScript is running!";\n});',
 };
 
-function loadStarter() {
+function loadStarter(storageKey: string) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return STARTER;
     const parsed = JSON.parse(raw);
     return {
@@ -28,7 +29,19 @@ function loadStarter() {
 }
 
 export default function CodePlaygroundPage() {
-  const [code, setCode] = useState(loadStarter);
+  const [scope, setScope] = useState(currentAccountScope);
+  useEffect(() => {
+    const refresh = () => setScope(currentAccountScope());
+    window.addEventListener(ACCOUNT_SCOPE_EVENT, refresh);
+    refresh();
+    return () => window.removeEventListener(ACCOUNT_SCOPE_EVENT, refresh);
+  }, []);
+  return <AccountPlayground key={scope} scope={scope} />;
+}
+
+function AccountPlayground({ scope }: { scope: string }) {
+  const storageKey = STORAGE_KEY + ':' + scope;
+  const [code, setCode] = useState(() => loadStarter(storageKey));
   const [activeTab, setActiveTab] = useState<EditorTab>('html');
   const [runVersion, setRunVersion] = useState(0);
   const [saved, setSaved] = useState(true);
@@ -36,12 +49,13 @@ export default function CodePlaygroundPage() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(code));
+      if (currentAccountScope() !== scope) return;
+      localStorage.setItem(storageKey, JSON.stringify(code));
       setSaved(true);
     } catch {
       setSaved(false);
     }
-  }, [code]);
+  }, [code, scope, storageKey]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -59,6 +73,7 @@ export default function CodePlaygroundPage() {
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>${code.css.replace(/<\/style/gi, '<\\/style')}</style>
 </head>

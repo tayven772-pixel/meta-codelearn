@@ -12,15 +12,13 @@ export default function handler(req, res) {
   const origin = appOrigin();
   const requestedReturn = typeof req.query?.returnTo === 'string' ? req.query.returnTo : '';
   const returnTo = safeReturnPath(requestedReturn, origin, '/account');
-  setCookie(res, 'meta_discord_return', encodeURIComponent(returnTo), 600);
+  setCookie(res, '__Host-meta_discord_return', encodeURIComponent(returnTo), 600);
   const redirectUri = process.env.DISCORD_REDIRECT_URI || origin + '/api/auth/callback';
   const url = new URL('https://discord.com/oauth2/authorize');
   url.searchParams.set('client_id', process.env.DISCORD_CLIENT_ID);
   url.searchParams.set('redirect_uri', redirectUri);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', 'identify email guilds.join guilds');
-  // Force Discord to show the consent screen again so existing grants include guild-list access.
-  url.searchParams.set('prompt', 'consent');
+  url.searchParams.set('scope', process.env.DISCORD_AUTO_JOIN === '1' ? 'identify email guilds.join' : 'identify email');
   url.searchParams.set('state', state);
   return res.redirect(302, url.toString());
 }

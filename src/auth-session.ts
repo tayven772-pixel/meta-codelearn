@@ -50,7 +50,7 @@ export function safeDestination(value: string | null, origin: string): string {
   if (!value || !value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(value)) return '/user-portal';
   try {
     const target = new URL(value, origin);
-    return target.origin === origin ? target.pathname + target.search + target.hash : '/user-portal';
+    return target.origin === origin && !target.pathname.startsWith('//') ? target.pathname + target.search + target.hash : '/user-portal';
   } catch {
     return '/user-portal';
   }

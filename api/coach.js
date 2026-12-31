@@ -1,9 +1,23 @@
-export default async function handler(req, res) {
+import { firebaseHandlers } from '../lib/firebase-auth.js';
+import { noStore, sameOriginMutation } from '../lib/auth-http.js';
+
+export function createCoachHandler({ env = process.env, verify = firebaseHandlers.verifiedRequest, upstream = fetch } = {}) {
+  return async function handler(req, res) {
+  noStore(res);
+  res.setHeader('Vary', 'Authorization, Cookie, Origin');
+
   if (req.method !== 'POST') {
     res.setHeader('allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  const owners = String(env.META_COACH_OWNER_UIDS || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (!owners.length) return res.status(503).json({ error: 'Meta AI is not enabled.' });
+  if (!sameOriginMutation(req, env)) return res.status(403).json({ error: 'Request rejected.' });
+  const identity = await verify(req).catch(() => null);
+  if (!identity || !owners.includes(identity.id)) return res.status(403).json({ error: 'Meta AI is restricted to approved accounts.' });
+  if (!/^application\/json(?:\s*;.*)?$/i.test(String(req.headers['content-type'] || ''))) return res.status(415).json({ error: 'Expected JSON.' });
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Buffer.byteLength(JSON.stringify(req.body)) > 65536) return res.status(413).json({ error: 'Request is too large.' });
   const {
     message = '',
     level = 'Beginner',
@@ -14,7 +28,8 @@ export default async function handler(req, res) {
     activeFile = '',
   } = req.body || {};
 
-  const trimmed = String(message).trim();
+  const trimmed = typeof message === 'string' ? message.trim() : '';
+  if (trimmed.length > 8000 || [level, language, track, activeFile].some(value => typeof value !== 'string' || value.length > 256)) return res.status(400).json({ error: 'Invalid message or context.' });
   if (!trimmed) return res.status(400).json({ error: 'Message is required.' });
 
   const safeHistory = Array.isArray(history)
@@ -37,8 +52,8 @@ export default async function handler(req, res) {
     ? '\nRecent conversation: ' + JSON.stringify(safeHistory).slice(0, 12000)
     : '';
 
-  const ollamaConfigured = Boolean(process.env.OLLAMA_BASE_URL && process.env.OLLAMA_MODEL);
-  if (!ollamaConfigured && !process.env.OPENAI_API_KEY) {
+  const ollamaConfigured = Boolean(env.OLLAMA_BASE_URL && env.OLLAMA_MODEL);
+  if (!ollamaConfigured && !env.OPENAI_API_KEY) {
     return res.status(503).json({ error: 'Meta AI is not configured on the server.' });
   }
 
@@ -75,8 +90,8 @@ export default async function handler(req, res) {
     let text = '';
 
     if (ollamaConfigured) {
-      const baseUrl = String(process.env.OLLAMA_BASE_URL || '').trim().replace(/\/+$/, '');
-      const model = String(process.env.OLLAMA_MODEL || '').trim();
+      const baseUrl = String(env.OLLAMA_BASE_URL || '').trim().replace(/\/+$/, '');
+      const model = String(env.OLLAMA_MODEL || '').trim();
       let endpoint;
       try {
         endpoint = new URL(baseUrl);
@@ -88,11 +103,11 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: 'The Ollama server URL is invalid.' });
       }
 
-      const ollamaResponse = await fetch(new URL(`${baseUrl}/chat/completions`), {
+      const ollamaResponse = await upstream(new URL(`${baseUrl}/chat/completions`), {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...(process.env.OLLAMA_API_KEY ? { authorization: `Bearer ${process.env.OLLAMA_API_KEY}` } : {}),
+          ...(env.OLLAMA_API_KEY ? { authorization: `Bearer ${env.OLLAMA_API_KEY}` } : {}),
         },
         body: JSON.stringify({
           model,
@@ -104,7 +119,7 @@ export default async function handler(req, res) {
           temperature: 0.4,
           stream: false,
         }),
-        signal: AbortSignal.timeout(180000),
+        redirect: 'error', signal: AbortSignal.timeout(30000),
       });
       const ollamaData = await ollamaResponse.json().catch(() => null);
       if (!ollamaResponse.ok) {
@@ -113,18 +128,18 @@ export default async function handler(req, res) {
       }
       text = ollamaData?.choices?.[0]?.message?.content || '';
     } else {
-      const aiResponse = await fetch('https://api.openai.com/v1/responses', {
+      const aiResponse = await upstream('https://api.openai.com/v1/responses', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+          Authorization: `Bearer ${env.OPENAI_API_KEY}`,
         },
         body: JSON.stringify({
           model: 'gpt-5.6-sol',
           instructions: systemPrompt,
           input: trimmed + conversationContext + projectContext,
         }),
-        signal: AbortSignal.timeout(180000),
+        redirect: 'error', signal: AbortSignal.timeout(30000),
       });
 
       const data = await aiResponse.json().catch(() => null);
@@ -170,4 +185,6 @@ export default async function handler(req, res) {
     console.error('Meta Coach AI error:', error?.name || 'unknown error');
     return res.status(502).json({ error: 'Meta AI is temporarily unavailable. Check the Ollama service and try again.' });
   }
+  };
 }
+export default createCoachHandler();

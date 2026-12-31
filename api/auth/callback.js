@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSession, setCookie, clearCookie, STATE_COOKIE } from '../../lib/discord-auth.js';
+import { createSession, setCookie, clearCookie, STATE_COOKIE, COOKIE_NAME } from '../../lib/discord-auth.js';
 import { appOrigin, noStore, readUniqueCookie, safeReturnPath } from '../../lib/auth-http.js';
 import { discordConfigured } from '../../lib/discord-session-routes.js';
 
@@ -78,8 +78,8 @@ export default async function handler(req, res) {
       return res.status(403).send('Discord did not provide a verified email. Please check your Discord account settings and try again.');
     }
 
-    const returnCookie = readUniqueCookie(req, 'meta_discord_return');
-    clearCookie(res, 'meta_discord_return');
+    const returnCookie = readUniqueCookie(req, '__Host-meta_discord_return');
+    clearCookie(res, '__Host-meta_discord_return');
     let returnTo = '/account?discord=connected';
     try {
       const requested = decodeURIComponent(returnCookie || '');
@@ -88,12 +88,13 @@ export default async function handler(req, res) {
 
     let joinResult;
     try {
-      joinResult = await joinConfiguredGuild(user.id, tokenData.access_token);
+      joinResult = process.env.DISCORD_AUTO_JOIN === '1' ? await joinConfiguredGuild(user.id, tokenData.access_token) : { joined: false, reason: 'disabled' };
     } catch {
       joinResult = { joined: false, reason: 'request_failed' };
     }
-    setCookie(res, 'meta_discord_session', createSession({ ...user, email: user.email, verified: user.verified, access_token: tokenData.access_token }), 7 * 24 * 60 * 60);
-    const status = joinResult.joined ? 'joined' : joinResult.reason === 'not_configured' ? 'join_setup_needed' : 'join_failed';
+    clearCookie(res, 'meta_discord_session');
+    setCookie(res, COOKIE_NAME, createSession(user), 7 * 24 * 60 * 60);
+    const status = joinResult.reason === 'disabled' ? 'connected' : joinResult.joined ? 'joined' : joinResult.reason === 'not_configured' ? 'join_setup_needed' : 'join_failed';
     return res.redirect(302, withStatus(returnTo, status));
   } catch (error) {
     console.error('Discord OAuth callback failed.');
