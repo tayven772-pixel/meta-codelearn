@@ -29,6 +29,7 @@ test('every non-browser lesson has exact-source output with explicit verificatio
 test('representative runtime verified outputs correspond to the worked examples',()=>{
   assert.equal(data['python/print-your-first-line'].output,'Hello, Ada!\nReady to code');
   assert.equal(data['python/testing-and-edge-cases'].output,'');
+  assert.equal(data['python/list-comprehensions'].output,'[9, 121, 25]\n[9, 121, 25]');
   assert.equal(data['sql/select-first-result'].output,'message\nWelcome\n\ntotal\n12');
   assert.equal(data['c/c-input'].output,'2');
   assert.match(data['c/c-input'].note,/Sample input/);

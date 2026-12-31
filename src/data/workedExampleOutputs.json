@@ -66,8 +66,8 @@
     "note": ""
   },
   "python/list-comprehensions": {
-    "source": "prices = [3, 8, 11, 5]\ndoubled = [price * 2 for price in prices if price >= 5]\nprint(doubled)",
-    "output": "[16, 22, 10]",
+    "source": "values = [3, 8, 11, 5]\n# Keep odd values: % 2 gives the remainder after dividing by 2.\n# ** 2 squares each value that passes the filter.\nodd_squares = [value ** 2 for value in values if value % 2 != 0]\nprint(odd_squares)\n\n# The same result using a regular loop:\nresult = []\nfor value in values:\n    if value % 2 != 0:\n        result.append(value ** 2)\nprint(result)",
+    "output": "[9, 121, 25]\n[9, 121, 25]",
     "verified": true,
     "note": ""
   },
