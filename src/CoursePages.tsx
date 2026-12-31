@@ -5,6 +5,8 @@ import { languageFor, languageMonograms, type Progress } from './data/academy';
 import { courses, courseFinalHref, courseHref, courseLessonHref, totalCourseLessons } from './data/courses';
 import type { Course, CourseLesson } from './data/courses/types';
 import { capstoneIsComplete, checkCourseAnswer, checkCourseQuiz, courseCapstoneKey, courseLessonKey, courseSummary, lessonIsComplete, normalizeCourseAnswer, experienceLevel, recommendedCourseLesson, requiredCheckpointAnswers } from './lib/courseProgress';
+import exampleOutputs from './data/workedExampleOutputs.json';
+import { workedExampleDocument } from './lib/workedExampleRunner';
 import './courses.css';
 
 type ProgressProps = { progress: Progress; complete: (id: string) => void; completeQuiz: (id: string) => void };
@@ -76,11 +78,59 @@ export function IndependentLesson({ course, lesson, progress, complete, complete
   return <main className="course-page lesson-course-page"><CourseBack course={course}/>
     <header className="course-lesson-head"><div><p className="section-kicker">{language.name.toUpperCase()} · {label[lesson.level]} · LESSON {index+1} / {course.lessons.length}</p><h1>{lesson.title}</h1><p>{lesson.concept} · {lesson.minutes} min · Hands-on exercise · {experience === 'pro' ? 'Pro' : experience === 'intermediate' ? 'Intermediate' : 'Beginner'} practice</p></div><span className={`course-chip ${exercisePassed&&checkpointPassed?'success':''}`}>{exercisePassed&&checkpointPassed?'Passed':checkpointPassed||exercisePassed?'In progress':'Not completed'}</span></header>
     <div className="lesson-layout"><article className="lesson-content course-lesson-content">
-      <section><h2>Understand the idea</h2><p className="course-explanation">{lesson.explanation}</p><button type="button" className="button-secondary" aria-expanded={exampleOpen} onClick={()=>setExampleOpen(v=>!v)} data-testid="toggle-lesson-example">{exampleOpen ? "Hide worked example" : "Show worked example"}</button>{exampleOpen&&<div className="code-panel" data-testid="lesson-worked-example"><div className="code-panel-head"><span className="code-language">{language.name} / WORKED EXAMPLE</span></div><pre className="code-block"><code>{lesson.example}</code></pre></div>}</section>
+      <section><h2>Understand the idea</h2><p className="course-explanation">{lesson.explanation}</p><button type="button" className="button-secondary" aria-expanded={exampleOpen} onClick={()=>setExampleOpen(v=>!v)} data-testid="toggle-lesson-example">{exampleOpen ? "Hide worked example" : "Show worked example"}</button>{exampleOpen&&<WorkedExample key={key} course={course} lesson={lesson} />}</section>
       <form className="exercise" onSubmit={checkAnswer}><div className="exercise-heading"><Sparkles aria-hidden="true" /> YOUR TURN</div><h2>{lesson.exercise.answerKind==='code'?'Write the code':'Read the code and predict the output'}</h2><p className="course-explanation">{lesson.exercise.prompt}</p>{lesson.exercise.starter&&<pre className="course-starter"><code>{lesson.exercise.starter}</code></pre>}<label className="course-field-label" htmlFor="course-answer">{lesson.exercise.answerKind==='code'?'Your code answer':'Your predicted output'}</label><p className="course-footnote">{lessonCheckNote(course)}</p><textarea id="course-answer" className="answer-input course-answer" value={answer} onChange={event=>{setAnswer(event.target.value);setFeedback(null);}} spellCheck={false} autoCapitalize="off" autoCorrect="off" placeholder={lesson.exercise.answerKind==='code'?'Type the requested code…':'Type exactly what the program outputs…'} /><div className="exercise-actions"><button className="button-primary" type="submit" disabled={!answer.trim()}>Check answer <ArrowRight aria-hidden="true"/></button><button type="button" className="button-secondary" onClick={()=>setHint(v=>!v)} aria-expanded={hint}><CircleHelp aria-hidden="true"/>{hint?'Hide hint':'Get a hint'}</button></div>{hint&&<div className="hint-box">{lesson.exercise.hint}</div>}{feedback&&<div className={`feedback ${feedback==='correct'?'correct':'try-again'}`} role="status">{feedback==='correct'?<CheckCircle2 aria-hidden="true"/>:<CircleHelp aria-hidden="true"/>}<span>{feedback==='correct'?lesson.exercise.explanation:'Not quite. Check the requested output or code format, including case and punctuation; the hint can help.'}</span></div>}{exercisePassed&&feedback===null&&<p className="course-pass-message">Exercise passed. Practice again any time.</p>}</form>
       {exercisePassed||feedback==='correct'?<section className="quiz-section"><div className="quiz-heading"><ClipboardCheck aria-hidden="true"/> CHECKPOINT</div><h2>Prove you understand.</h2><p className="quiz-intro">Answer all {lesson.quiz.length} questions. You need {required} correct to pass. {experience === 'pro' ? 'Pro mode requires a perfect checkpoint; earlier passes are preserved.' : ''} Retry as much as you like.</p>{lesson.quiz.map((question,q)=><fieldset className="quiz-question" key={q}><legend>{q+1}. {question.question}</legend><div className="quiz-options">{question.options.map((option,o)=><label className={`quiz-option${quizResult&&o===question.answerIndex?' is-correct':quizResult&&quizAnswers[q]===o?' is-incorrect':''}`} key={o}><input type="radio" name={`course-quiz-${key}-${q}`} checked={quizAnswers[q]===o} onChange={()=>{setQuizAnswers(previousAnswers=>({...previousAnswers,[q]:o}));setQuizResult(null);}}/><span>{option}</span></label>)}</div>{quizResult&&<p className="quiz-explanation">{question.explanation}</p>}</fieldset>)}<button className="button-primary" onClick={submitQuiz} disabled={Object.keys(quizAnswers).length!==lesson.quiz.length}>Check checkpoint <ArrowRight aria-hidden="true"/></button>{quizResult&&<div className={`quiz-result ${quizResult.passed?'passed':'retry'}`} role="status">{quizResult.passed?'Passed!':'Review and try again.'} {quizResult.score}/{lesson.quiz.length} correct.</div>}{checkpointPassed&&!quizResult&&<p className="course-pass-message">Checkpoint already passed.</p>}</section>:<div className="course-note"><Lock aria-hidden="true"/> Pass the exercise to open this lesson’s checkpoint.</div>}
       <nav className="lesson-nav" aria-label="Course lesson navigation">{previous?<Link href={courseLessonHref(course.languageId,previous.id)} className="button-secondary"><ArrowLeft aria-hidden="true"/> Previous</Link>:<Link href={courseHref(course.languageId)} className="button-secondary"><ArrowLeft aria-hidden="true"/> Course outline</Link>}<Link href={next?courseLessonHref(course.languageId,next.id):courseFinalHref(course.languageId)} className="button-primary">{next?`Next: ${next.title}`:'Final playground challenge'}<ArrowRight aria-hidden="true"/></Link></nav>
     </article><LessonCourseSidebar course={course} lesson={lesson} progress={progress} /></div></main>;
+}
+
+type WorkedExampleRecord = { source: string; output: string; verified: boolean; note: string };
+const recordedExamples: Record<string, WorkedExampleRecord> = exampleOutputs;
+
+function WorkedExample({ course, lesson }: {course: Course; lesson: CourseLesson}) {
+  const language = languageFor(course.languageId);
+  const mode = course.capstone.mode;
+  const executable = mode === 'javascript' || mode === 'typescript';
+  const visual = mode === 'web';
+  const record = recordedExamples[course.languageId + '/' + lesson.id];
+  const saved = record?.source === lesson.example ? record : undefined;
+  const [shown, setShown] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [output, setOutput] = useState('');
+  const [error, setError] = useState('');
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const run = async () => {
+    if (running) return;
+    setShown(true); setError(''); setOutput('');
+    if (visual) return;
+    if (!executable) { if (saved) setOutput(saved.output); return; }
+    setRunning(true);
+    try {
+      const { runWorkedExample } = await import('./lib/workedExampleRunner');
+      const result = await runWorkedExample(lesson.example, mode);
+      if (mounted.current) setOutput(result);
+    } catch (err) { if (mounted.current) setError(err instanceof Error ? err.message : 'Could not run the example.'); }
+    finally { if (mounted.current) setRunning(false); }
+  };
+  return <div className="code-panel" data-testid="lesson-worked-example">
+    <div className="code-panel-head"><span className="code-language">{language.name} / WORKED EXAMPLE</span></div>
+    <pre className="code-block"><code>{lesson.example}</code></pre>
+    <div className="worked-example-actions">
+      <button type="button" className="button-secondary" onClick={() => void run()} disabled={running || (!executable && !visual && !saved)}>
+        <Play aria-hidden="true" />{running ? 'Running…' : visual ? 'Preview worked example' : executable ? 'Run worked example' : saved?.verified ? 'Show verified output' : 'Show expected output'}
+      </button>
+      {!executable && !visual && <p className="course-footnote">{saved?.verified ? 'Recorded from a real local runtime, not executed in your browser.' : saved ? 'Reviewed expected result; this language is not executed here.' : 'Output is unavailable for this example.'}</p>}
+      {mode === 'typescript' && <p className="course-footnote">Transpiles TypeScript and runs the result, without a full type check.</p>}
+    </div>
+    {shown && visual && <div className="worked-example-result"><p className="course-footnote">Isolated visual preview. External images and form submissions are blocked. CSS-only examples include sample elements.</p><iframe className="course-web-preview" title="Worked example visual preview" sandbox="" referrerPolicy="no-referrer" srcDoc={workedExampleDocument(lesson.example, lesson.id)}/></div>}
+    {shown && !visual && <div className="worked-example-result" role="status" aria-live="polite">
+      <span className="code-language">{executable ? 'Console output' : saved?.verified ? 'Verified output' : 'Expected output'}</span>
+      {saved?.note && <p className="course-footnote">{saved.note}</p>}
+      {running ? <p>Running worked example…</p> : error ? <p>Could not run: {error}</p> : <pre className="code-block" data-testid="worked-example-output"><code>{output || '(No console output)'}</code></pre>}
+    </div>}
+  </div>;
 }
 
 function LessonCourseSidebar({ course, lesson, progress }: { course: Course; lesson: CourseLesson; progress: Progress }) {

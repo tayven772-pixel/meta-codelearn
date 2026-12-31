@@ -1,0 +1,812 @@
+{
+  "python/print-your-first-line": {
+    "source": "print(\"Hello, Ada!\")\nprint(\"Ready to code\")",
+    "output": "Hello, Ada!\nReady to code",
+    "verified": true,
+    "note": ""
+  },
+  "python/variables-and-arithmetic": {
+    "source": "price = 7\nquantity = 3\ntotal = price * quantity\nprint(total)",
+    "output": "21",
+    "verified": true,
+    "note": ""
+  },
+  "python/strings-and-formatting": {
+    "source": "city = \"oslo\"\nvisitors = 8\nprint(f\"{city.title()}: {visitors} visitors\")",
+    "output": "Oslo: 8 visitors",
+    "verified": true,
+    "note": ""
+  },
+  "python/boolean-expressions": {
+    "source": "temperature = 24\nindoors = False\nprint(temperature >= 20 and not indoors)",
+    "output": "True",
+    "verified": true,
+    "note": ""
+  },
+  "python/conditional-branches": {
+    "source": "grade = 86\nif grade >= 90:\n    print(\"Excellent\")\nelif grade >= 60:\n    print(\"Pass\")\nelse:\n    print(\"Retry\")",
+    "output": "Pass",
+    "verified": true,
+    "note": ""
+  },
+  "python/for-loops-and-range": {
+    "source": "total = 0\nfor number in range(2, 5):\n    total += number\nprint(total)",
+    "output": "9",
+    "verified": true,
+    "note": ""
+  },
+  "python/lists-and-indexes": {
+    "source": "books = [\"Dune\", \"Beloved\"]\nbooks.append(\"Emma\")\nprint(books[-1])\nprint(len(books))",
+    "output": "Emma\n3",
+    "verified": true,
+    "note": ""
+  },
+  "python/dictionaries-and-keys": {
+    "source": "stock = {\"apple\": 4, \"pear\": 2}\nstock[\"apple\"] += 1\nprint(stock.get(\"banana\", 0))\nprint(stock[\"apple\"])",
+    "output": "0\n5",
+    "verified": true,
+    "note": ""
+  },
+  "python/functions-and-returns": {
+    "source": "def area(width, height):\n    return width * height\nsize = area(3, 6)\nprint(size)",
+    "output": "18",
+    "verified": true,
+    "note": ""
+  },
+  "python/while-loops": {
+    "source": "battery = 3\nwhile battery > 0:\n    print(battery)\n    battery -= 1\nprint(\"Done\")",
+    "output": "3\n2\n1\nDone",
+    "verified": true,
+    "note": ""
+  },
+  "python/conversion-and-exceptions": {
+    "source": "raw = \"oops\"\ntry:\n    amount = int(raw)\n    print(amount * 2)\nexcept ValueError:\n    print(\"Enter a whole number\")",
+    "output": "Enter a whole number",
+    "verified": true,
+    "note": ""
+  },
+  "python/list-comprehensions": {
+    "source": "prices = [3, 8, 11, 5]\ndoubled = [price * 2 for price in prices if price >= 5]\nprint(doubled)",
+    "output": "[16, 22, 10]",
+    "verified": true,
+    "note": ""
+  },
+  "python/sorting-with-keys": {
+    "source": "players = [{\"name\": \"Ada\", \"score\": 18}, {\"name\": \"Leo\", \"score\": 35}]\nranked = sorted(players, key=lambda player: player[\"score\"], reverse=True)\nprint(ranked[0][\"name\"])",
+    "output": "Leo",
+    "verified": true,
+    "note": ""
+  },
+  "python/aggregate-records": {
+    "source": "sales = [(\"food\", 5), (\"books\", 9), (\"food\", 3)]\ntotals = {}\nfor category, amount in sales:\n    totals[category] = totals.get(category, 0) + amount\nprint(totals[\"food\"])",
+    "output": "8",
+    "verified": true,
+    "note": ""
+  },
+  "python/testing-and-edge-cases": {
+    "source": "def average(values):\n    return sum(values) / len(values) if values else 0\nassert average([2, 4]) == 3\nassert average([]) == 0",
+    "output": "",
+    "verified": true,
+    "note": "Both assertions passed; assert statements are silent on success."
+  },
+  "sql/select-first-result": {
+    "source": "SELECT 'Welcome' AS message;\nSELECT 4 * 3 AS total;",
+    "output": "message\nWelcome\n\ntotal\n12",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/tables-and-projection": {
+    "source": "CREATE TABLE books (title TEXT, pages INTEGER);\nINSERT INTO books VALUES ('Atlas', 120), ('Birds', 80);\nSELECT title FROM books ORDER BY title;",
+    "output": "title\nAtlas\nBirds",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/filter-with-where": {
+    "source": "CREATE TABLE games (name TEXT, score INTEGER);\nINSERT INTO games VALUES ('Moss', 82), ('Ash', 45), ('Oak', 73);\nSELECT name FROM games WHERE score >= 70 ORDER BY name;",
+    "output": "name\nMoss\nOak",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/order-and-limit": {
+    "source": "CREATE TABLE players (name TEXT, points INTEGER);\nINSERT INTO players VALUES ('Bea', 20), ('Amir', 20), ('Sana', 12);\nSELECT name, points FROM players ORDER BY points DESC, name ASC LIMIT 2;",
+    "output": "name | points\nAmir | 20\nBea | 20",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/distinct-and-aliases": {
+    "source": "CREATE TABLE visits (city TEXT);\nINSERT INTO visits VALUES ('Oslo'), ('Lima'), ('Oslo');\nSELECT DISTINCT city AS location FROM visits ORDER BY location;",
+    "output": "location\nLima\nOslo",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/aggregate-functions": {
+    "source": "CREATE TABLE sales (amount INTEGER);\nINSERT INTO sales VALUES (10), (20), (NULL), (5);\nSELECT COUNT(*) AS rows, COUNT(amount) AS known, SUM(amount) AS total FROM sales;",
+    "output": "rows | known | total\n4 | 3 | 35",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/group-and-having": {
+    "source": "CREATE TABLE orders (category TEXT, amount INTEGER);\nINSERT INTO orders VALUES ('food', 4), ('food', 5), ('books', 3);\nSELECT category, SUM(amount) AS subtotal FROM orders GROUP BY category HAVING SUM(amount) >= 8 ORDER BY category;",
+    "output": "category | subtotal\nfood | 9",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/inner-join-relations": {
+    "source": "CREATE TABLE people (id INTEGER, name TEXT);\nCREATE TABLE orders (person_id INTEGER, total INTEGER);\nINSERT INTO people VALUES (1, 'Ada'), (2, 'Bo');\nINSERT INTO orders VALUES (1, 12);\nSELECT people.name, orders.total FROM people JOIN orders ON people.id = orders.person_id;",
+    "output": "name | total\nAda | 12",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/left-join-and-null": {
+    "source": "CREATE TABLE members (id INTEGER, name TEXT);\nCREATE TABLE checkins (member_id INTEGER, day TEXT);\nINSERT INTO members VALUES (1, 'Nora'), (2, 'Ollie');\nINSERT INTO checkins VALUES (1, 'Mon');\nSELECT members.name, COALESCE(checkins.day, 'none') FROM members LEFT JOIN checkins ON members.id = checkins.member_id ORDER BY members.name;",
+    "output": "name | COALESCE(checkins.day, 'none')\nNora | Mon\nOllie | none",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/create-and-change-data": {
+    "source": "CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT, done INTEGER);\nINSERT INTO tasks (id, title, done) VALUES (1, 'Read', 0), (2, 'Write', 0);\nUPDATE tasks SET done = 1 WHERE id = 2;\nSELECT id, done FROM tasks ORDER BY id;",
+    "output": "id | done\n1 | 0\n2 | 1",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/case-expressions": {
+    "source": "CREATE TABLE exams (score INTEGER);\nINSERT INTO exams VALUES (95), (59), (72);\nSELECT SUM(CASE WHEN score >= 60 THEN 1 ELSE 0 END) AS passed FROM exams;",
+    "output": "passed\n2",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/common-table-expressions": {
+    "source": "CREATE TABLE sales (name TEXT, cents INTEGER);\nINSERT INTO sales VALUES ('tea', 250), ('tea', 100), ('cake', 300);\nWITH totals AS (SELECT name, SUM(cents) AS total FROM sales GROUP BY name)\nSELECT name, total FROM totals WHERE total >= 300 ORDER BY name;",
+    "output": "name | total\ncake | 300\ntea | 350",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/subqueries-and-exists": {
+    "source": "CREATE TABLE users (id INTEGER, name TEXT);\nCREATE TABLE messages (user_id INTEGER);\nINSERT INTO users VALUES (1, 'Nora'), (2, 'Paz');\nINSERT INTO messages VALUES (2);\nSELECT name FROM users WHERE EXISTS (SELECT 1 FROM messages WHERE messages.user_id = users.id);",
+    "output": "name\nPaz",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/window-ranking": {
+    "source": "CREATE TABLE runners (name TEXT, points INTEGER);\nINSERT INTO runners VALUES ('Zoe', 12), ('Ana', 12), ('Lee', 5);\nSELECT name, points, DENSE_RANK() OVER (ORDER BY points DESC) AS place FROM runners ORDER BY place, name;",
+    "output": "name | points | place\nAna | 12 | 1\nZoe | 12 | 1\nLee | 5 | 2",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "sql/transactions-and-constraints": {
+    "source": "CREATE TABLE accounts (id INTEGER PRIMARY KEY, balance INTEGER NOT NULL CHECK (balance >= 0));\nINSERT INTO accounts VALUES (1, 12), (2, 3);\nBEGIN;\nUPDATE accounts SET balance = balance - 5 WHERE id = 1;\nUPDATE accounts SET balance = balance + 5 WHERE id = 2;\nCOMMIT;\nSELECT id, balance FROM accounts ORDER BY id;",
+    "output": "id | balance\n1 | 7\n2 | 8",
+    "verified": true,
+    "note": "SQLite query results; each result set includes column names."
+  },
+  "c/c-hello": {
+    "source": "#include <stdio.h>\nint main(void) {\n    printf(\"Ready!\\n\");\n    return 0;\n}",
+    "output": "Ready!",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-types": {
+    "source": "#include <stdio.h>\nint main(void) {\n    int count = 4;\n    double ratio = 2.5;\n    printf(\"%d %.1f\\n\", count, ratio);\n    return 0;\n}",
+    "output": "4 2.5",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-arithmetic": {
+    "source": "#include <stdio.h>\nint main(void) {\n    printf(\"%d %d %.2f\\n\", 11 / 4, 11 % 4, (double)11 / 4);\n    return 0;\n}",
+    "output": "2 3 2.75",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-branches": {
+    "source": "#include <stdio.h>\nint main(void) {\n    int temp = 24;\n    if (temp > 30) {\n        puts(\"hot\");\n    } else if (temp >= 20) {\n        puts(\"warm\");\n    } else {\n        puts(\"cool\");\n    }\n    return 0;\n}",
+    "output": "warm",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-counting": {
+    "source": "#include <stdio.h>\nint main(void) {\n    int sum = 0;\n    for (int i = 1; i <= 4; ++i) {\n        sum += i;\n    }\n    printf(\"%d\\n\", sum);\n    return 0;\n}",
+    "output": "10",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-functions": {
+    "source": "#include <stdio.h>\nint square(int n) {\n    return n * n;\n}\nint main(void) {\n    printf(\"%d\\n\", square(4));\n    return 0;\n}",
+    "output": "16",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-arrays": {
+    "source": "#include <stdio.h>\nint main(void) {\n    int a[] = {8, 3, 5};\n    size_t n = sizeof a / sizeof a[0];\n    int max = a[0];\n    for (size_t i = 1; i < n; ++i)\n        if (a[i] > max) max = a[i];\n    printf(\"%d\\n\", max);\n    return 0;\n}",
+    "output": "8",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-input": {
+    "source": "#include <stdio.h>\nint main(void) {\n    char line[80];\n    int count = 0;\n    while (fgets(line, sizeof line, stdin) != NULL) {\n        int n; char extra;\n        if (sscanf(line, \"%4d %c\", &n, &extra) == 1 && n > 0)\n            ++count;\n    }\n    printf(\"%d\\n\", count);\n    return 0;\n}",
+    "output": "2",
+    "verified": true,
+    "note": "Sample input (one line each): 4, -2, 8, word."
+  },
+  "c/c-strings": {
+    "source": "#include <stdio.h>\n#include <string.h>\nint main(void) {\n    char label[20];\n    int rc = snprintf(label, sizeof label, \"item-%d\", 42);\n    if (rc < 0 || (size_t)rc >= sizeof label) return 1;\n    printf(\"%s %zu\\n\", label, strlen(label));\n    return 0;\n}",
+    "output": "item-42 7",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-records": {
+    "source": "#include <stdio.h>\nstruct Item { int id; int stock; };\nint main(void) {\n    struct Item items[] = {{.id=1, .stock=5}, {.id=2, .stock=8}};\n    printf(\"%d\\n\", items[0].stock + items[1].stock);\n    return 0;\n}",
+    "output": "13",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-pointers": {
+    "source": "#include <stdio.h>\nvoid increment(int *p) {\n    if (p != NULL) ++*p;\n}\nint main(void) {\n    int value = 9;\n    increment(&value);\n    printf(\"%d\\n\", value);\n    return 0;\n}",
+    "output": "10",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-heap": {
+    "source": "#include <stdio.h>\n#include <stdlib.h>\n#include <stdint.h>\nint main(void) {\n    size_t n = 4;\n    if (n > SIZE_MAX / sizeof(int)) return 1;\n    int *values = malloc(n * sizeof *values);\n    if (values == NULL) return 1;\n    for (size_t i=0; i<n; ++i) values[i] = (int)i + 1;\n    printf(\"%d\\n\", values[3]);\n    free(values);\n    return 0;\n}",
+    "output": "4",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-files": {
+    "source": "#include <stdio.h>\nint main(void) {\n    FILE *in = fopen(\"counts.txt\", \"r\");\n    if (!in) { perror(\"counts.txt\"); return 1; }\n    char line[80];\n    int valid = 0;\n    while (fgets(line, sizeof line, in)) {\n        int n; char extra;\n        if (sscanf(line, \"%4d %c\", &n, &extra) == 1 && n >= 0) ++valid;\n    }\n    int failed = ferror(in);\n    if (fclose(in) != 0) failed = 1;\n    if (failed) return 1;\n    printf(\"%d\\n\", valid);\n    return 0;\n}",
+    "output": "2",
+    "verified": true,
+    "note": "Sample counts.txt contains four lines: 3, -1, 0, word."
+  },
+  "c/c-numeric-validation": {
+    "source": "#include <stdio.h>\n#include <stdlib.h>\n#include <errno.h>\n#include <limits.h>\nint main(void) {\n    const char *s = \"42\";\n    char *end;\n    errno = 0;\n    long n = strtol(s, &end, 10);\n    if (s == end || *end != '\\0' || errno == ERANGE ||\n        n < 0 || n > INT_MAX) return 1;\n    printf(\"%d\\n\", (int)n);\n    return 0;\n}",
+    "output": "42",
+    "verified": true,
+    "note": ""
+  },
+  "c/c-sort-aggregate": {
+    "source": "#include <stdio.h>\n#include <stdlib.h>\nstruct Item { int id; int count; };\nint by_id(const void *lhs, const void *rhs) {\n    const struct Item *a = lhs, *b = rhs;\n    return (a->id > b->id) - (a->id < b->id);\n}\nint main(void) {\n    struct Item items[] = {{3,2},{1,4},{2,8}};\n    qsort(items, 3, sizeof items[0], by_id);\n    int total = 0;\n    for (size_t i=0; i<3; ++i) total += items[i].count;\n    printf(\"%d %d\\n\", items[0].id, total);\n    return 0;\n}",
+    "output": "1 14",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-streams": {
+    "source": "#include <iostream>\nint main() {\n    std::cout << \"Ready \" << 3 << '\\n';\n    return 0;\n}",
+    "output": "Ready 3",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-types": {
+    "source": "#include <iostream>\nint main() {\n    const int count = 3;\n    auto total = 10.0;\n    std::cout << total / count << '\\n';\n}",
+    "output": "3.33333",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-conditions": {
+    "source": "#include <iostream>\nint main() {\n    const int stock = 4;\n    if (stock == 0) std::cout << \"empty\";\n    else if (stock < 5) std::cout << \"low\";\n    else std::cout << \"ready\";\n}",
+    "output": "low",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-loops": {
+    "source": "#include <iostream>\nint main() {\n    int total = 0;\n    for (int i = 1; i <= 5; ++i) {\n        if (i == 4) break;\n        total += i;\n    }\n    std::cout << total << '\\n';\n}",
+    "output": "6",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-functions": {
+    "source": "#include <iostream>\nint add(int a, int b) { return a + b; }\ndouble add(double a, double b) { return a + b; }\nint main() {\n    std::cout << add(2, 5) << ' ' << add(0.5, 1.25);\n}",
+    "output": "7 1.75",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-strings": {
+    "source": "#include <iostream>\n#include <string>\nint main() {\n    std::string word = \"metadata\";\n    std::cout << word.substr(4, 4) << ' ' << word.size();\n}",
+    "output": "data 8",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-vectors": {
+    "source": "#include <iostream>\n#include <vector>\nint main() {\n    std::vector<int> scores{7, 3, 4};\n    scores.push_back(6);\n    int total = 0;\n    for (int score : scores) total += score;\n    std::cout << scores.size() << ' ' << total;\n}",
+    "output": "4 20",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-references": {
+    "source": "#include <iostream>\n#include <vector>\nint sum(const std::vector<int>& v) {\n    int result = 0;\n    for (int x : v) result += x;\n    return result;\n}\nvoid append_one(std::vector<int>& v) { v.push_back(1); }\nint main() {\n    std::vector<int> data{2,3};\n    append_one(data);\n    std::cout << sum(data);\n}",
+    "output": "6",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-classes": {
+    "source": "#include <iostream>\nclass Counter {\n    int count_;\npublic:\n    explicit Counter(int initial) : count_(initial < 0 ? 0 : initial) {}\n    void increment() { ++count_; }\n    int value() const { return count_; }\n};\nint main() {\n    Counter c(-3);\n    c.increment();\n    c.increment();\n    std::cout << c.value();\n}",
+    "output": "2",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-raii": {
+    "source": "#include <iostream>\n#include <memory>\nint main() {\n    auto item = std::make_unique<int>(9);\n    *item += 2;\n    std::cout << *item;\n}",
+    "output": "11",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-algorithms": {
+    "source": "#include <algorithm>\n#include <iostream>\n#include <vector>\nint main() {\n    std::vector<int> v{4, 8, 1, 7};\n    std::sort(v.begin(), v.end(), [](int a, int b) { return a < b; });\n    auto n = std::count_if(v.begin(), v.end(), [](int x) { return x >= 7; });\n    std::cout << v.front() << ' ' << n;\n}",
+    "output": "1 2",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-maps": {
+    "source": "#include <iostream>\n#include <map>\n#include <string>\nint main() {\n    std::map<std::string, int> total;\n    total[\"books\"] += 2;\n    total[\"games\"] += 1;\n    total[\"books\"] += 3;\n    for (const auto& [key, value] : total)\n        std::cout << key << ' ' << value << '\\n';\n}",
+    "output": "books 5\ngames 1",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-optional": {
+    "source": "#include <iostream>\n#include <optional>\nstd::optional<int> positive(int n) {\n    if (n <= 0) return std::nullopt;\n    return n;\n}\nint main() {\n    auto result = positive(-3);\n    std::cout << result.value_or(-1);\n}",
+    "output": "-1",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-io": {
+    "source": "#include <iostream>\n#include <optional>\n#include <sstream>\n#include <string>\nstruct Row { std::string name; int quantity; };\nstd::optional<Row> parse(const std::string& text) {\n    std::istringstream in(text);\n    Row row;\n    std::string extra;\n    if (!(in >> row.name >> row.quantity) || row.quantity < 0 || in >> extra)\n        return std::nullopt;\n    return row;\n}\nint main() {\n    auto row = parse(\"pen 4\");\n    if (row) std::cout << row->name << ' ' << row->quantity;\n}",
+    "output": "pen 4",
+    "verified": true,
+    "note": ""
+  },
+  "cpp/cpp-reporting": {
+    "source": "#include <iostream>\n#include <numeric>\n#include <vector>\ntemplate<class T>\nT total(const std::vector<T>& values) {\n    return std::accumulate(values.begin(), values.end(), T{});\n}\nint main() {\n    std::cout << total(std::vector<int>{1,2,3}) << ' '\n              << total(std::vector<double>{0.25,0.5});\n}",
+    "output": "6 0.75",
+    "verified": true,
+    "note": ""
+  },
+  "java/first-program": {
+    "source": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Ready!\");\n    }\n}",
+    "output": "Ready!",
+    "verified": true,
+    "note": ""
+  },
+  "java/typed-variables": {
+    "source": "int seats = 12;\nboolean open = true;\nfinal String room = \"Lab\";\nSystem.out.println(room + \": \" + seats);",
+    "output": "Lab: 12",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/arithmetic": {
+    "source": "int distance = 17;\nSystem.out.println(distance / 5); // 3\nSystem.out.println(distance % 5); // 2\nSystem.out.println(17.0 / 5); // 3.4",
+    "output": "3\n2\n3.4",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/strings": {
+    "source": "String label = \"  maple  \";\nString cleaned = label.trim();\nSystem.out.println(cleaned.toUpperCase());\nSystem.out.println(cleaned.length());",
+    "output": "MAPLE\n5",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/decisions": {
+    "source": "int age = 17;\nboolean hasPass = true;\nif (age >= 18 || hasPass) {\n    System.out.println(\"Enter\");\n} else {\n    System.out.println(\"Wait\");\n}",
+    "output": "Enter",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/loops": {
+    "source": "int total = 0;\nfor (int i = 1; i <= 4; i++) {\n    total += i;\n}\nSystem.out.println(total); // 10",
+    "output": "10",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/arrays": {
+    "source": "int[] heights = {170, 155, 182};\nint max = heights[0];\nfor (int height : heights) {\n    if (height > max) max = height;\n}\nSystem.out.println(max);",
+    "output": "182",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/methods": {
+    "source": "static int doubleIt(int value) {\n    return value * 2;\n}\n// In main:\nSystem.out.println(doubleIt(9));",
+    "output": "18",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/classes": {
+    "source": "class Counter {\n    private int value;\n    Counter(int initial) { this.value = initial; }\n    void increment() { value++; }\n    int getValue() { return value; }\n}\n// Inside main:\nCounter c = new Counter(3);\nc.increment();\nSystem.out.println(c.getValue());",
+    "output": "4",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/array-list": {
+    "source": "import java.util.ArrayList;\n// In main:\nArrayList<String> queue = new ArrayList<>();\nqueue.add(\"Sam\");\nqueue.add(\"Rae\");\nqueue.remove(0);\nSystem.out.println(queue.get(0));",
+    "output": "Rae",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/hash-map": {
+    "source": "import java.util.HashMap;\n// In main:\nHashMap<String, Integer> counts = new HashMap<>();\nfor (String fruit : new String[] {\"pear\", \"plum\", \"pear\"}) {\n    counts.put(fruit, counts.getOrDefault(fruit, 0) + 1);\n}\nSystem.out.println(counts.get(\"pear\"));",
+    "output": "2",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/exceptions": {
+    "source": "static int readQuantity(String text) {\n    try {\n        int n = Integer.parseInt(text.trim());\n        return n >= 0 ? n : -1;\n    } catch (NumberFormatException ex) {\n        return -1;\n    }\n}",
+    "output": "",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/records": {
+    "source": "record Line(String item, int quantity, int unitCents) {\n    int totalCents() { return quantity * unitCents; }\n}\n// In main:\nLine line = new Line(\"Pen\", 3, 125);\nSystem.out.println(line.item());\nSystem.out.println(line.totalCents());",
+    "output": "Pen\n375",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/streams": {
+    "source": "import java.util.List;\n// In main:\nList<Integer> marks = List.of(50, 72, 91, 65);\nint total = marks.stream()\n    .filter(mark -> mark >= 70)\n    .mapToInt(Integer::intValue)\n    .sum();\nSystem.out.println(total);",
+    "output": "163",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "java/input-parsing": {
+    "source": "record Product(String name, int cents) {}\nstatic Product parse(String row) {\n    String[] p = row.split(\",\", -1);\n    if (p.length != 2 || p[0].trim().isEmpty()) return null;\n    try {\n        int cents = Integer.parseInt(p[1].trim());\n        return cents >= 0 ? new Product(p[0].trim(), cents) : null;\n    } catch (NumberFormatException ex) { return null; }\n}",
+    "output": "",
+    "verified": true,
+    "note": "Executed with a minimal Main wrapper for snippets."
+  },
+  "ruby/puts-and-irb": {
+    "source": "puts \"Starting Ruby\"\nputs \"Next step\"",
+    "output": "Starting Ruby\nNext step",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/ruby-numbers-and-assignment": {
+    "source": "cost = 18\npeople = 4\nputs cost / people\nputs cost.to_f / people",
+    "output": "4\n4.5",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/ruby-string-methods": {
+    "source": "name = \"ravi\"\nputs \"Welcome, #{name.capitalize}!\"",
+    "output": "Welcome, Ravi!",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/truthiness-and-comparison": {
+    "source": "active = true\ncredits = 0\nputs(active && credits >= 3)",
+    "output": "false",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/ruby-branches": {
+    "source": "day = \"Sat\"\ncase day\nwhen \"Sat\", \"Sun\"\n  puts \"Weekend\"\nelse\n  puts \"Weekday\"\nend",
+    "output": "Weekend",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/arrays-and-ranges": {
+    "source": "tracks = [\"Intro\", \"Loop\", \"Final\"]\nputs tracks[-1]\nputs tracks[0..1]",
+    "output": "Final\nIntro\nLoop",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/ruby-hashes-and-symbols": {
+    "source": "profile = { name: \"Maya\", level: 2 }\nputs profile[:name]\nputs profile.fetch(:points, 0)",
+    "output": "Maya\n0",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/blocks-and-each": {
+    "source": "total = 0\n[2, 4, 6].each do |number|\n  total += number\nend\nputs total",
+    "output": "12",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/ruby-methods-keyword-args": {
+    "source": "def invoice(subtotal, tax: 0)\n  subtotal + tax\nend\nputs invoice(20, tax: 3)",
+    "output": "23",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/enumerable-map-select": {
+    "source": "prices = [3, 6, 10]\nwith_fee = prices.select { |p| p >= 5 }.map { |p| p + 1 }\np with_fee",
+    "output": "[7, 11]",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/strict-parsing-and-rescue": {
+    "source": "raw = \"x4\"\nbegin\n  puts Integer(raw, 10)\nrescue ArgumentError\n  puts \"Invalid\"\nend",
+    "output": "Invalid",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/grouping-records": {
+    "source": "orders = [{ item: \"tea\", qty: 2 }, { item: \"cake\", qty: 1 }, { item: \"tea\", qty: 3 }]\ngroups = orders.group_by { |order| order[:item] }\nputs groups[\"tea\"].sum { |line| line[:qty] }",
+    "output": "5",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/sort-by-composite-keys": {
+    "source": "players = [[\"Zed\", 8], [\"Ada\", 8], [\"Lin\", 4]]\nranked = players.sort_by { |name, score| [-score, name] }\nputs ranked.first[0]",
+    "output": "Ada",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/ruby-classes-and-state": {
+    "source": "class Wallet\n  def initialize(balance)\n    @balance = balance\n  end\n  def add(amount)\n    @balance += amount\n  end\n  def balance\n    @balance\n  end\nend\nw = Wallet.new(5)\nw.add(7)\nputs w.balance",
+    "output": "12",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "ruby/ruby-reduce-and-assertions": {
+    "source": "def total(values)\n  values.reduce(0) { |acc, value| acc + value }\nend\nraise \"Wrong total\" unless total([2, 3]) == 5\nraise \"Wrong empty total\" unless total([]) == 0\nputs \"OK\"",
+    "output": "OK",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-hello": {
+    "source": "fn main() {\n    let language = \"Rust\";\n    println!(\"Hello, {}!\", language);\n}",
+    "output": "Hello, Rust!",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-bindings": {
+    "source": "fn main() {\n    let mut score: i32 = 4;\n    score += 2;\n    let score = score * 3;\n    println!(\"{}\", score);\n}",
+    "output": "18",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-arithmetic": {
+    "source": "fn main() {\n    let n = 11_i32;\n    println!(\"{} {} {:.2}\", n / 4, n % 4, n as f64 / 4.0);\n}",
+    "output": "2 3 2.75",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-branches": {
+    "source": "fn main() {\n    let score = 82;\n    let grade = match score {\n        90..=100 => \"A\",\n        70..=89 => \"B\",\n        _ => \"C\",\n    };\n    println!(\"{}\", grade);\n}",
+    "output": "B",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-loops": {
+    "source": "fn main() {\n    let mut sum = 0;\n    for n in 1..=4 {\n        sum += n;\n    }\n    println!(\"{}\", sum);\n}",
+    "output": "10",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-functions": {
+    "source": "fn square(n: i32) -> i32 {\n    n * n\n}\nfn main() {\n    println!(\"{}\", square(5));\n}",
+    "output": "25",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-ownership": {
+    "source": "fn main() {\n    let first = String::from(\"Meta\");\n    let second = first;\n    // first is no longer accessible.\n    println!(\"{}\", second);\n}",
+    "output": "Meta",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-borrowing": {
+    "source": "fn append_mark(text: &mut String) {\n    text.push('!');\n}\nfn length(text: &str) -> usize {\n    text.len()\n}\nfn main() {\n    let mut word = String::from(\"Rust\");\n    append_mark(&mut word);\n    println!(\"{} {}\", word, length(&word));\n}",
+    "output": "Rust! 5",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-vectors": {
+    "source": "fn main() {\n    let mut values = vec![4, 7];\n    values.push(9);\n    if let Some(first) = values.get(0) {\n        println!(\"{} {}\", first, values.len());\n    }\n}",
+    "output": "4 3",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-utf8": {
+    "source": "fn main() {\n    let text = \"éa\";\n    println!(\"{} {}\", text.len(), text.chars().count());\n}",
+    "output": "3 2",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-data-types": {
+    "source": "struct Task { title: String, done: bool }\nenum State { Pending, Finished(u32) }\nfn describe(state: State) -> String {\n    match state {\n        State::Pending => String::from(\"pending\"),\n        State::Finished(n) => format!(\"finished {n}\"),\n    }\n}\nfn main() {\n    let task = Task { title: String::from(\"build\"), done: true };\n    if task.done { println!(\"{} {}\", task.title, describe(State::Finished(3))); }\n}",
+    "output": "build finished 3",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-results": {
+    "source": "fn parse_positive(text: &str) -> Result<u32, String> {\n    let n: u32 = text.parse().map_err(|_| String::from(\"invalid number\"))?;\n    if n == 0 { return Err(String::from(\"must be positive\")); }\n    Ok(n)\n}\nfn main() {\n    match parse_positive(\"42\") {\n        Ok(n) => println!(\"{n}\"),\n        Err(e) => println!(\"{e}\"),\n    }\n}",
+    "output": "42",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-maps": {
+    "source": "use std::collections::HashMap;\nfn main() {\n    let mut count = HashMap::new();\n    for word in [\"red\", \"blue\", \"red\"] {\n        *count.entry(word).or_insert(0) += 1;\n    }\n    let mut rows: Vec<_> = count.iter().collect();\n    rows.sort_by_key(|(word, _)| **word);\n    for (word, n) in rows { println!(\"{word} {n}\"); }\n}",
+    "output": "blue 1\nred 2",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-iterators": {
+    "source": "fn main() {\n    let nums = vec![1, 2, 3, 4];\n    let squares: Vec<i32> = nums.iter().copied()\n        .filter(|n| n % 2 == 0)\n        .map(|n| n * n)\n        .collect();\n    println!(\"{:?}\", squares);\n}",
+    "output": "[4, 16]",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "rust/rust-io-errors": {
+    "source": "use std::io::{self, BufRead};\nfn read_sum<R: BufRead>(reader: R) -> Result<i64, String> {\n    let mut sum = 0_i64;\n    for line in reader.lines() {\n        let line = line.map_err(|e| e.to_string())?;\n        let n: i64 = line.trim().parse().map_err(|_| String::from(\"invalid integer\"))?;\n        sum = sum.checked_add(n).ok_or_else(|| String::from(\"overflow\"))?;\n    }\n    Ok(sum)\n}\nfn main() {\n    match read_sum(io::stdin().lock()) {\n        Ok(n) => println!(\"{n}\"),\n        Err(e) => eprintln!(\"{e}\"),\n    }\n}",
+    "output": "9",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. Sample input: 4, 5 (one number per line)."
+  },
+  "go/hello-go": {
+    "source": "package main\n\nimport \"fmt\"\n\nfunc main() {\n    fmt.Println(\"Tool ready\")\n}",
+    "output": "Tool ready",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/zero-values": {
+    "source": "var retries int\nvar name string\nactive := true\nfmt.Println(retries, active, len(name))",
+    "output": "0 true 0",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/numbers": {
+    "source": "total, groups := 13, 4\nfmt.Println(total / groups, total % groups)\nfmt.Println(float64(total) / float64(groups))",
+    "output": "3 1\n3.25",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/strings-runes": {
+    "source": "import (\n    \"fmt\"\n    \"strings\"\n    \"unicode/utf8\"\n)\n// Inside main:\ns := strings.TrimSpace(\"  café  \")\nfmt.Println(len(s), utf8.RuneCountInString(s))",
+    "output": "5 4",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/control-flow": {
+    "source": "qty := 12\nswitch {\ncase qty == 0:\n    fmt.Println(\"Empty\")\ncase qty < 10:\n    fmt.Println(\"Low\")\ndefault:\n    fmt.Println(\"Stocked\")\n}",
+    "output": "Stocked",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/for-range": {
+    "source": "sum := 0\nfor _, n := range []int{3, 4, 8} {\n    sum += n\n}\nfmt.Println(sum)",
+    "output": "15",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/slices": {
+    "source": "nums := []int{10, 20, 30}\nnums = append(nums, 40)\nfmt.Println(nums[1:3])",
+    "output": "[20 30]",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/functions": {
+    "source": "func divide(a, b int) (int, bool) {\n    if b == 0 {\n        return 0, false\n    }\n    return a / b, true\n}\n// In main: result, ok := divide(9, 3)",
+    "output": "",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. This fragment defines or assigns values, but does not print anything."
+  },
+  "go/maps": {
+    "source": "counts := make(map[string]int)\nfor _, item := range []string{\"pen\", \"pen\", \"tape\"} {\n    counts[item]++\n}\nfmt.Println(counts[\"pen\"])",
+    "output": "2",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/structs-methods": {
+    "source": "type Counter struct { Value int }\nfunc (c *Counter) Add(n int) { c.Value += n }\n// Inside main:\nc := Counter{Value: 3}\nc.Add(4)\nfmt.Println(c.Value)",
+    "output": "7",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/errors": {
+    "source": "func parsePositive(s string) (int, error) {\n    n, err := strconv.Atoi(strings.TrimSpace(s))\n    if err != nil {\n        return 0, fmt.Errorf(\"bad quantity: %w\", err)\n    }\n    if n <= 0 { return 0, fmt.Errorf(\"quantity must be positive\") }\n    return n, nil\n}",
+    "output": "",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. This fragment defines or assigns values, but does not print anything."
+  },
+  "go/interfaces": {
+    "source": "type Speaker interface { Speak() string }\ntype Alert struct { Message string }\nfunc (a Alert) Speak() string { return a.Message }\nfunc announce(s Speaker) { fmt.Println(s.Speak()) }\n// In main: announce(Alert{Message: \"Ping\"})",
+    "output": "Ping",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. After calling announce(Alert{Message: \"Ping\"}) as shown in the comment."
+  },
+  "go/sorting": {
+    "source": "m := map[string]int{\"tape\": 4, \"pen\": 7}\nkeys := make([]string, 0, len(m))\nfor key := range m { keys = append(keys, key) }\nsort.Strings(keys)\nfor _, key := range keys { fmt.Println(key, m[key]) }",
+    "output": "pen 7\ntape 4",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "go/scanner": {
+    "source": "func countLines(r io.Reader) (int, error) {\n    scanner := bufio.NewScanner(r)\n    count := 0\n    for scanner.Scan() {\n        if strings.TrimSpace(scanner.Text()) != \"\" { count++ }\n    }\n    return count, scanner.Err()\n}",
+    "output": "",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. This fragment defines or assigns values, but does not print anything."
+  },
+  "go/movement-records": {
+    "source": "type Move struct { SKU string; Delta int64 }\nfunc parse(row string) (Move, error) {\n    parts := strings.Split(row, \",\")\n    if len(parts) != 2 { return Move{}, fmt.Errorf(\"expected two fields\") }\n    sku := strings.TrimSpace(parts[0])\n    delta, err := strconv.ParseInt(strings.TrimSpace(parts[1]), 10, 64)\n    if sku == \"\" || err != nil { return Move{}, fmt.Errorf(\"invalid movement\") }\n    return Move{SKU: sku, Delta: delta}, nil\n}",
+    "output": "",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. This fragment defines or assigns values, but does not print anything."
+  },
+  "csharp/console-output": {
+    "source": "Console.Write(\"Meta \");\nConsole.WriteLine(\"Code\");",
+    "output": "Meta Code",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/values": {
+    "source": "int points = 12;\nvar message = \"Great job\";\nconst decimal UnitPrice = 2.50m;\nConsole.WriteLine(message);",
+    "output": "Great job",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/interpolation": {
+    "source": "string name = \"  Mina  \".Trim();\nint level = 4;\nConsole.WriteLine($\"{name.ToUpperInvariant()} reached {level}\");",
+    "output": "MINA reached 4",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/branching": {
+    "source": "int energy = 6;\nstring state = energy >= 5 ? \"Ready\" : \"Recharge\";\nConsole.WriteLine(state);",
+    "output": "Ready",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/nullability": {
+    "source": "string? nickname = null;\nConsole.WriteLine(nickname?.Length ?? 0);\nConsole.WriteLine(nickname ?? \"Guest\");",
+    "output": "0\nGuest",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/iteration": {
+    "source": "int[] points = { 4, 9, 2 };\nint sum = 0;\nforeach (int point in points)\n    sum += point;\nConsole.WriteLine(sum);",
+    "output": "15",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/list": {
+    "source": "var names = new List<string> { \"Ari\", \"Jo\" };\nnames.Insert(1, \"Liv\");\nConsole.WriteLine(names[1]);",
+    "output": "Liv",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/methods": {
+    "source": "static int Score(int hits, int misses) {\n    return hits * 10 - misses * 2;\n}\nConsole.WriteLine(Score(4, 1));",
+    "output": "38",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/objects": {
+    "source": "class Wallet {\n    public int Balance { get; private set; }\n    public Wallet(int initial) { Balance = initial; }\n    public void Deposit(int cents) { Balance += cents; }\n}\n// In an entry method: var wallet = new Wallet(50);",
+    "output": "",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. This fragment defines or assigns values, but does not print anything."
+  },
+  "csharp/switch": {
+    "source": "enum Status { Pending, Sent, Failed }\n// Inside a method:\nstatic string Badge(Status status) => status switch {\n    Status.Pending => \"Wait\",\n    Status.Sent => \"Done\",\n    _ => \"Retry\"\n};",
+    "output": "",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. This fragment defines or assigns values, but does not print anything."
+  },
+  "csharp/dictionary": {
+    "source": "var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);\nforeach (var tag in new[] { \"Draw\", \"draw\", \"Code\" }) {\n    counts.TryGetValue(tag, out int old);\n    counts[tag] = old + 1;\n}\nConsole.WriteLine(counts[\"DRAW\"]);",
+    "output": "2",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/safe-parsing": {
+    "source": "using System.Globalization;\nstring? raw = \"24\";\nif (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) && n > 0)\n    Console.WriteLine(n);\nelse\n    Console.WriteLine(\"Invalid\");",
+    "output": "24",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/records": {
+    "source": "record Expense(string Category, int Cents);\n// In a method:\nvar original = new Expense(\"Food\", 1200);\nvar corrected = original with { Cents = 1000 };",
+    "output": "",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. This fragment defines or assigns values, but does not print anything."
+  },
+  "csharp/linq": {
+    "source": "var expenses = new[] { new Expense(\"Food\", 400), new Expense(\"Books\", 600), new Expense(\"Food\", 250) };\nvar foodTotal = expenses.Where(e => e.Category == \"Food\").Sum(e => e.Cents);\nConsole.WriteLine(foodTotal);",
+    "output": "650",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified."
+  },
+  "csharp/expense-import": {
+    "source": "using System.Globalization;\nrecord Expense(string Category, int Cents);\n// In a method:\nstatic Expense? Parse(string row) {\n    var parts = row.Split('|', StringSplitOptions.TrimEntries);\n    if (parts.Length != 2 || parts[0].Length == 0 ||\n        !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int cents) || cents < 0)\n        return null;\n    return new Expense(parts[0], cents);\n}",
+    "output": "",
+    "verified": false,
+    "note": "Reviewed expected output, not runtime-verified. This fragment defines or assigns values, but does not print anything."
+  }
+}
