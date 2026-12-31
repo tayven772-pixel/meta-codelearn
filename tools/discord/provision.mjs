@@ -222,10 +222,55 @@ export async function simplify(api,{mode,guildId}={}) {
   if(mode==='apply')for(const target of plan.filter(p=>p.needsArchive)){const updated=await api('PATCH','/channels/'+target.id,{permission_overwrites:privateRows});if(updated.id!==target.id||normalizedOverwrites(updated.permission_overwrites)!==privateKey)throw new Error('Archive verification failed. Re-run dry run.');}
   return {guildId,mode,diagnostics,planned:plan.filter(p=>p.needsArchive).length,archived:plan.filter(p=>!p.needsArchive).length,targets:plan.map(({name,needsArchive})=>({name,needsArchive}))};
 }
+// Only prepares the private container; runtime ticket authorization remains independent.
+export async function prepareTickets(api, { mode, guildId } = {}) {
+  if (!['dry-run', 'apply'].includes(mode) || guildId !== '1587998531606679645') throw new Error('Explicit ticket mode and verified Meta Code guild ID required.');
+  const identity = await api('GET', '/users/@me');
+  const app = await api('GET', '/oauth2/applications/@me');
+  if (!identity?.bot || identity.id !== APPLICATION_ID || app?.id !== APPLICATION_ID) throw new Error('Unexpected bot identity.');
+  const prefix = '/guilds/' + guildId;
+  const [detail, existingRoles, channels, member] = await Promise.all([api('GET', prefix), api('GET', prefix+'/roles'), api('GET', prefix+'/channels'), api('GET', prefix+'/members/'+APPLICATION_ID)]);
+  if (detail?.id !== guildId || detail.name !== GUILD_NAME || member?.user?.id !== APPLICATION_ID || !Array.isArray(member.roles) || !Array.isArray(existingRoles) || !Array.isArray(channels)) throw new Error('Target or bot membership invalid.');
+  const everyone = exactOne(existingRoles, r => r.id === guildId, 'everyone role');
+  const ownRoles = existingRoles.filter(r => r.id === guildId || member.roles.includes(r.id));
+  if (!everyone || member.roles.some(id => ownRoles.filter(r => r.id === id).length !== 1)) throw new Error('Bot role membership could not be verified.');
+  const permissions = ownRoles.reduce((all, r) => all | bits(r.permissions), 0n);
+  const support = exactOne(existingRoles, r => r.name === 'Support Team', 'Support Team role');
+  const expectedSupport = roles.find(([name]) => name === 'Support Team')[2];
+  if (!support || support.managed || !snowflake(support.id) || support.id === guildId || member.roles.includes(support.id) || bits(support.permissions) !== expectedSupport) throw new Error('Support Team role is missing or has unexpected permissions; no changes made.');
+  const ATTACH = P(15);
+  const required = REQUIRED_PERMISSIONS | ATTACH | THREADS;
+  const missing = required & ~permissions;
+  const requiredNames = [['Manage Roles',MANAGE_ROLES],['Manage Channels',MANAGE_CHANNELS],['View Channels',VIEW],['Send Messages',SEND],['Read Message History',HISTORY],['Attach Files',ATTACH],['Create Public Threads',P(35)],['Create Private Threads',P(36)],['Send Messages in Threads',P(38)]];
+  const rows = [overwrite(guildId,0,0n,VIEW), overwrite(support.id,0,VIEW|SEND|HISTORY), overwrite(APPLICATION_ID,1,VIEW|SEND|HISTORY|ATTACH)];
+  const name = '🎫 SUPPORT TICKETS';
+  let category = exactOne(channels, c => c.name === name, 'support tickets category');
+  function validCategory(c) {
+    return c && snowflake(c.id) && c.guild_id === guildId && c.type === 4 && c.name === name && !c.parent_id && Array.isArray(c.permission_overwrites) && normalizedOverwrites(c.permission_overwrites) === normalizedOverwrites(rows);
+  }
+  if (category && !validCategory(category)) throw new Error('Existing support tickets category has unexpected access policy/type; no changes made.');
+  const ready = missing === 0n && !(permissions & ADMIN);
+  const summary = { guildId, mode, supportRoleId: support.id, categoryId: category?.id ?? null, guildBotPermissionBits: String(permissions), requiredPermissionBits: String(required), missingPermissionBits: String(missing), missingPermissions: requiredNames.filter(([,bit]) => (missing & bit) !== 0n).map(([label]) => label), administratorPresent: !!(permissions & ADMIN), ready, planned: ready && !category, created: false };
+  if (mode === 'apply' && !ready) throw new Error('Bot lacks exact required ticket permissions or already has Administrator; no changes made. '+JSON.stringify(summary));
+  if (mode === 'apply' && !category) {
+    category = await api('POST',prefix+'/channels',{name,type:4,permission_overwrites:rows});
+    if (!validCategory(category)) throw new Error('New ticket category could not be privacy-verified. Re-run dry run.');
+    summary.categoryId = category.id;
+    summary.created = true;
+  }
+  if (summary.categoryId) {
+    // Explicit bot member allow restores VIEW/SEND/HISTORY/ATTACH after everyone VIEW deny.
+    summary.categoryBotPermissionBits = String((permissions & ~VIEW) | VIEW | SEND | HISTORY | ATTACH);
+  }
+  return summary;
+}
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const [mode,guildId,...extra]=process.argv.slice(2);
-    if(mode==='simplify-dry-run'||mode==='simplify-apply') {
+    if(mode==='ticket-prepare-dry-run'||mode==='ticket-prepare-apply') {
+      if(extra.length||(mode==='ticket-prepare-apply'&&process.env.META_CODE_DISCORD_CONFIRM!=='PREPARE_META_TICKETS'))throw new Error('Ticket apply requires explicit PREPARE_META_TICKETS confirmation.');
+      console.log(JSON.stringify(await prepareTickets(makeApi(process.env.META_CODE_DISCORD_BOT_TOKEN),{mode:mode.slice(15),guildId})));
+    }else if(mode==='simplify-dry-run'||mode==='simplify-apply') {
       if(extra.length||(mode==='simplify-apply'&&process.env.META_CODE_DISCORD_CONFIRM!=='SIMPLIFY_META_CODE'))throw new Error('Archive apply requires explicit SIMPLIFY_META_CODE confirmation.');
       console.log(JSON.stringify(await simplify(makeApi(process.env.META_CODE_DISCORD_BOT_TOKEN),{mode:mode.slice(9),guildId})));
     }else {

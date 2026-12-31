@@ -1,10 +1,11 @@
 import 'dotenv/config';
 import { createHash } from 'node:crypto';
-import { ticketCommand } from './lib/ticket-commands.js';
+import { ticketCommand, ticketPanelCommand } from './lib/ticket-commands.js';
 import { serverSetupCommand } from './lib/server-setup.js';
 import { handleTicketCommand, handleTicketButton, handleTicketPanelCommand, runPendingTicketDeletions } from './lib/tickets.js';
 import { staffApplicationCommands, handleStaffApplicationCommand, handleStaffApplicationComponent } from './lib/applications.js';
 import { applyServerTemplate, previewServerTemplate, handleServerSetup, handleServerSetupButton } from './lib/server-setup.js';
+import { extraCommands, handleExtraCommand } from './lib/extra-commands.js';
 import { db, getSetting } from './lib/database.js';
 import { rulesCommands, handleRulesInteraction, getRulesEmbed, rememberRulesMessage } from './lib/rules.js';
 import { moderationCommands, handleModerationCommand, handleSoftbanMessage, handleUnapprovedBotJoin } from './lib/moderation.js';
@@ -18,70 +19,7 @@ const clientId = process.env.DISCORD_CLIENT_ID;
 const guildId = process.env.DISCORD_GUILD_ID;
 if (!token || !clientId) { console.error('Missing bot token or client ID in .env'); process.exit(1); }
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages], partials: [Partials.Channel] });
-const commands = [
- new SlashCommandBuilder().setName('meta').setDescription('Open Meta CodeLearn and explore coding lessons'),
- new SlashCommandBuilder().setName('lessons').setDescription('Get Meta CodeLearn learning links'),
- new SlashCommandBuilder().setName('ping').setDescription('Check whether the Meta bot is online'),
- new SlashCommandBuilder().setName('security-test').setDescription('Send a security alert test DM to the bot owner'),
- new SlashCommandBuilder().setName('membercount').setDescription('Show this server’s member count'),
- new SlashCommandBuilder().setName('avatar').setDescription('Show a member’s avatar')
-  .addUserOption(option => option.setName('user').setDescription('Member (defaults to you)').setRequired(false)),
- new SlashCommandBuilder().setName('roleinfo').setDescription('Show details about a server role')
-  .addRoleOption(option => option.setName('role').setDescription('Role to inspect').setRequired(true)),
- new SlashCommandBuilder().setName('slowmode').setDescription('Set this channel’s slowmode (staff only)')
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
-  .addIntegerOption(option => option.setName('seconds').setDescription('Seconds between messages (0–21600)').setMinValue(0).setMaxValue(21600).setRequired(true)),
- new SlashCommandBuilder().setName('lock').setDescription('Lock this text channel for @everyone (staff only)')
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
- new SlashCommandBuilder().setName('unlock').setDescription('Unlock this text channel for @everyone (staff only)')
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
- new SlashCommandBuilder().setName('embed').setDescription('Post a formatted announcement embed (admin only)')
-  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-  .addStringOption(option => option.setName('title').setDescription('Announcement title').setMaxLength(200).setRequired(true))
-  .addStringOption(option => option.setName('message').setDescription('Announcement text').setMaxLength(3500).setRequired(true))
-  .addStringOption(option => option.setName('color').setDescription('Hex color such as #42B883').setRequired(false)),
- new SlashCommandBuilder().setName('thread').setDescription('Start a focused public discussion thread')
-  .addStringOption(option => option.setName('name').setDescription('Thread title').setMaxLength(100).setRequired(true))
-  .addStringOption(option => option.setName('message').setDescription('Opening message').setMaxLength(1500).setRequired(false)),
- new SlashCommandBuilder().setName('topic').setDescription('Update this channel topic (staff only)')
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
-  .addStringOption(option => option.setName('text').setDescription('New channel topic (leave empty to clear)').setMaxLength(1024).setRequired(false)),
- new SlashCommandBuilder().setName('randomcolor').setDescription('Generate a random color and hex code'),
- new SlashCommandBuilder().setName('remindme').setDescription('Send yourself a reminder by DM')
-  .addIntegerOption(option => option.setName('minutes').setDescription('When to remind you (1–1440 minutes)').setMinValue(1).setMaxValue(1440).setRequired(true))
-  .addStringOption(option => option.setName('reminder').setDescription('What should I remind you about?').setMaxLength(180).setRequired(true)),
- new SlashCommandBuilder().setName('help').setDescription('Show Meta bot commands and community tools'),
- new SlashCommandBuilder().setName('rules').setDescription('Post the current Meta Code community rules in this channel'),
- ...rulesCommands,
- new SlashCommandBuilder().setName('serverinfo').setDescription('Show useful information about this server'),
- new SlashCommandBuilder().setName('userinfo').setDescription('Show information about a server member')
-  .addUserOption(option => option.setName('user').setDescription('Member to look up (defaults to you)').setRequired(false)),
- new SlashCommandBuilder().setName('poll').setDescription('Create a quick reaction poll')
-  .addStringOption(option => option.setName('question').setDescription('What are you asking?').setMaxLength(250).setRequired(true))
-  .addStringOption(option => option.setName('option1').setDescription('First option').setMaxLength(80).setRequired(true))
-  .addStringOption(option => option.setName('option2').setDescription('Second option').setMaxLength(80).setRequired(true))
-  .addStringOption(option => option.setName('option3').setDescription('Third option (optional)').setMaxLength(80).setRequired(false))
-  .addStringOption(option => option.setName('option4').setDescription('Fourth option (optional)').setMaxLength(80).setRequired(false))
-  .addStringOption(option => option.setName('option5').setDescription('Fifth option (optional)').setMaxLength(80).setRequired(false)),
- new SlashCommandBuilder().setName('suggest').setDescription('Post a suggestion for the community')
-  .addStringOption(option => option.setName('idea').setDescription('Your suggestion for the server or Meta').setMaxLength(1000).setRequired(true)),
- new SlashCommandBuilder().setName('coinflip').setDescription('Flip a coin'),
- new SlashCommandBuilder().setName('roll').setDescription('Roll a number between two limits')
-  .addIntegerOption(option => option.setName('min').setDescription('Lowest possible number').setMinValue(-1000000).setMaxValue(1000000).setRequired(false))
-  .addIntegerOption(option => option.setName('max').setDescription('Highest possible number').setMinValue(-1000000).setMaxValue(1000000).setRequired(false)),
- new SlashCommandBuilder().setName('choose').setDescription('Choose one item from a comma-separated list')
-  .addStringOption(option => option.setName('options').setDescription('Items separated by commas').setMaxLength(1000).setRequired(true)),
- new SlashCommandBuilder().setName('8ball').setDescription('Ask the magic 8-ball a question')
-  .addStringOption(option => option.setName('question').setDescription('Your question').setMaxLength(250).setRequired(true)),
- new SlashCommandBuilder().setName('announce').setDescription('Post an official server announcement').setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-  .addStringOption(option => option.setName('message').setDescription('Announcement text').setMaxLength(1800).setRequired(true)),
- ticketCommand,
- serverSetupCommand,
- ...moderationCommands.map(command => ({ toJSON: () => command })),
- ...autoPartnerCommands.map(command => ({ toJSON: () => command })),
- ...communityCommands.map(command => ({ toJSON: () => command })),
- ...staffApplicationCommands.map(command => ({ toJSON: () => command })),
-].map(command => command.toJSON());
+import { commands } from './lib/command-registry.js';
 client.once(Events.ClientReady, async readyClient => {
  console.log(`Meta bot ready as ${readyClient.user.tag}`);
  const homeGuildId = String(process.env.META_HOME_GUILD_ID || process.env.DISCORD_GUILD_ID || '').trim();
@@ -136,7 +74,7 @@ client.once(Events.ClientReady, async readyClient => {
  applyConfiguredPresence();
  runAutoPartnerScheduler(readyClient).catch(error => console.error('Autopartner startup check failed:', error.message));
  runPendingTicketDeletions(readyClient, db).catch(error => console.error('Ticket deletion recovery failed:', error.message));
- setInterval(() => runPendingTicketDeletions(readyClient, db).catch(error => console.error('Ticket deletion scheduler failed:', error.message)), 1000).unref();
+
  setInterval(() => {
   try { applyConfiguredPresence(); }
   catch (error) { console.error('Bot presence refresh failed:', error.message); }
@@ -166,6 +104,7 @@ client.on(Events.InteractionCreate, async interaction => {
     await interaction.reply({ content: 'This command is currently disabled by the server owner in the Meta Code bot dashboard.', flags: MessageFlags.Ephemeral });
     return;
    }
+   if (await handleExtraCommand(interaction)) return;
    if (await handleRulesInteraction(interaction)) return;
    if (await handleAutoPartnerCommand(interaction)) return;
    if (await handleModerationCommand(interaction)) return;
@@ -175,6 +114,7 @@ client.on(Events.InteractionCreate, async interaction => {
     await handleServerSetup(interaction);
     return;
    }
+     if (interaction.commandName === 'ticket-panel') { await handleTicketPanelCommand(interaction); return; }
      if (interaction.commandName === 'ticket') {
       await handleTicketCommand(interaction, db);
       return;
@@ -187,12 +127,13 @@ client.on(Events.InteractionCreate, async interaction => {
      .setTitle('Meta Bot | Command Guide')
      .setDescription('Helpful tools for the Meta Code community.')
      .addFields(
-      { name: 'Learning', value: '`/meta` — website, projects and account links\n`/lessons` — jump into coding lessons\n`/remindme` — DM yourself a reminder\n`/randomcolor` — generate a color code', inline: false },
+      { name: 'Learning', value: '`/code docs`, `/code guide`, `/code snippet` — coding help\n`/meta` — website, projects and account links\n`/lessons` — jump into coding lessons\n`/remindme` — DM yourself a reminder\n`/randomcolor` — generate a color code', inline: false },
       { name: 'Community', value: '`/poll` — create a reaction poll\n`/suggest` — share an idea\n`/coinflip` — flip a coin\n`/roll` — random number\n`/choose` — choose from a list\n`/8ball` — playful answer\n`/serverinfo` — server details\n`/userinfo` — member details\n`/ping` — check bot status\n`/membercount` — server member totals\n`/avatar` — view an avatar\n`/roleinfo` — inspect a role\n`/thread` — start a discussion\n`/topic` — update a channel topic (staff)', inline: false },
       { name: 'Moderation', value: '`/warn` and `/warnings` — record and review warnings\n`/timeout` and `/untimeout` — manage member timeouts\n`/purge` — delete up to 100 recent messages\n`/clearlinks` — preview and remove link-containing messages in this channel (staff permission required)', inline: false },
       { name: 'Administrator', value: '`/announce` — post an official announcement (administrators only)\n`/embed` — post a formatted announcement\n`/lock`, `/unlock`, `/slowmode` — manage a text channel', inline: false },
       { name: 'Partnerships', value: '/autopartner-setup, /partner-add, /partner-remove, /partner-list, /partner-settings, /partner-template, /partner-post', inline: false },
       { name: 'Community expansion', value: '`/welcome-config` — welcome messages\n`/autorole` — automatic join role\n`/logging` — event log channel\n`/level` and `/leaderboard` — activity XP\n`/giveaway` and `/giveaway-end` — giveaways\n`/role-menu` — self-service roles\n`/serverstats` — server analytics\n`/config-export` — export settings', inline: false },
+      { name: 'Private support & utility', value: '`/support`, `/ticket open`, `/ticket status`, `/permissions`, `/channelinfo`, `/timestamp`, `/modcheck`' },
       { name: 'Staff tools', value: '`/ticket`, `/ticket-panel`, `/setup-server`, `/setup-applications` — availability depends on your server permissions and bot setup.', inline: false }
      )
      .setFooter({ text: 'Meta Code • Learn the idea, then the code' });
@@ -466,7 +407,8 @@ client.on(Events.InteractionCreate, async interaction => {
     }
  } catch (error) {
   console.error('Interaction failed:', error.message);
-  if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) await interaction.reply({ content: 'Something went wrong. Please try again later.', flags: MessageFlags.Ephemeral }).catch(() => {});
+  if (interaction.isRepliable() && interaction.deferred && !interaction.replied) await interaction.editReply({content:'Something went wrong. Please try again later.',allowedMentions:{parse:[]}}).catch(()=>{});
+  else if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) await interaction.reply({ content: 'Something went wrong. Please try again later.', flags: MessageFlags.Ephemeral }).catch(() => {});
  }
 });
 handleCommunityEvents(client);

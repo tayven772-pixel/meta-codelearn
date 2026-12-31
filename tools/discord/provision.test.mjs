@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { APPLICATION_ID, categories, roles, makeApi, provision, simplify, REQUIRED_PERMISSIONS } from './provision.mjs';
+import { APPLICATION_ID, categories, roles, makeApi, provision, simplify, prepareTickets, REQUIRED_PERMISSIONS } from './provision.mjs';
 const GUILD='100000000000000001', OTHER='100000000000000002', BOTROLE='100000000000000003';
 const V=1n<<10n,S=1n<<11n,A=1n<<3n;
 function fake({guilds=[{id:GUILD,name:'Meta Code'},{id:OTHER,name:'Unrelated'}], botId=APPLICATION_ID, failAt, initialRoles=[], initialChannels=[], botPermissions=A, everyonePermissions=V|S}={}) {
@@ -91,4 +91,43 @@ test('simplification dry run, conflict refusal, apply, and no-op rerun with tied
  const bad=channels.find(c=>c.name==='python-help');bad.permission_overwrites=[{id:guildId,type:0,allow:'1',deny:'0'}];calls.length=0;await assert.rejects(simplify(api,{mode:'apply',guildId}));assert.ok(calls.every(c=>c.method==='GET'));bad.permission_overwrites=[];
  r=await simplify(api,{mode:'apply',guildId});assert.equal(r.planned,28);assert.equal(calls.filter(c=>c.method==='PATCH').length,28);assert.equal(channels.filter(c=>c.type!==4&&c.permission_overwrites.length===0).length,10);assert.ok(channels.find(c=>c.name==='general-chat').permission_overwrites.length===0);assert.equal(JSON.stringify(channels.filter(c=>c.name==='🔐 STAFF HQ'||['staff-chat','ticket-logs','moderation-logs','staff-applications'].includes(c.name))),staffBefore);
  calls.length=0;r=await simplify(api,{mode:'dry-run',guildId});assert.equal(r.planned,0);assert.equal(r.archived,28);assert.ok(calls.every(c=>c.method==='GET'));
+});
+
+
+function ticketFixture({botPermissions=REQUIRED_PERMISSIONS|(1n<<15n)|(1n<<35n)|(1n<<36n)|(1n<<38n),supportPermissions=V|S|(1n<<16n),botId=APPLICATION_ID,guildName='Meta Code'}={}) {
+  const guildId='1587998531606679645',supportId='1587998531606679646',categoryId='1587998531606679648';
+  const roles=[{id:guildId,name:'@everyone',permissions:'0',position:0},{id:BOTROLE,name:'Meta',permissions:String(botPermissions),position:1,managed:true},{id:supportId,name:'Support Team',permissions:String(supportPermissions),position:1,managed:false}];
+  const channels=[{id:'1587998531606679649',guild_id:guildId,type:0,name:'general-chat',permission_overwrites:[]}],calls=[];
+  const api=async(method,path,body)=>{
+    calls.push({method,path,body});
+    if(method==='GET'&&path==='/users/@me')return{id:botId,bot:true};
+    if(method==='GET'&&path==='/oauth2/applications/@me')return{id:APPLICATION_ID};
+    if(method==='GET'&&path==='/guilds/'+guildId)return{id:guildId,name:guildName};
+    if(method==='GET'&&path==='/guilds/'+guildId+'/roles')return roles;
+    if(method==='GET'&&path==='/guilds/'+guildId+'/members/'+APPLICATION_ID)return{user:{id:APPLICATION_ID},roles:[BOTROLE]};
+    if(path==='/guilds/'+guildId+'/channels'){
+      if(method==='GET')return channels;
+      assert.equal(method,'POST');assert.equal(body.type,4);
+      for(const row of body.permission_overwrites){assert.equal((BigInt(row.allow)|BigInt(row.deny))&~botPermissions,0n);assert.equal(BigInt(row.allow)&A,0n);}
+      const category={...body,id:categoryId,guild_id:guildId};channels.push(category);return category;
+    }
+    assert.fail('Unexpected request '+method+' '+path);
+  };
+  return {api,calls,roles,channels,guildId,supportId,categoryId,botPermissions};
+}
+test('ticket preview, create and rerun verify exact privacy and retain existing channels',async()=>{
+  const f=ticketFixture(), opts={guildId:f.guildId};
+  const preview=await prepareTickets(f.api,{...opts,mode:'dry-run'});
+  assert.equal(preview.ready,true);assert.equal(preview.planned,true);assert.equal(preview.supportRoleId,f.supportId);assert.equal(preview.categoryId,null);assert.equal(preview.guildBotPermissionBits,String(f.botPermissions));assert.ok(f.calls.every(c=>c.method==='GET'));
+  const old=JSON.stringify(f.channels[0]);f.calls.length=0;
+  const apply=await prepareTickets(f.api,{...opts,mode:'apply'});assert.equal(apply.created,true);assert.equal(apply.categoryId,f.categoryId);assert.equal(apply.categoryBotPermissionBits,String(f.botPermissions));assert.equal(f.calls.filter(c=>c.method==='POST').length,1);assert.equal(JSON.stringify(f.channels[0]),old);
+  const category=f.channels[1];assert.deepEqual(category.permission_overwrites,[{id:f.guildId,type:0,allow:'0',deny:String(V)},{id:f.supportId,type:0,allow:String(V|S|(1n<<16n)),deny:'0'},{id:APPLICATION_ID,type:1,allow:String(V|S|(1n<<16n)|(1n<<15n)),deny:'0'}]);
+  f.calls.length=0;const rerun=await prepareTickets(f.api,{...opts,mode:'apply'});assert.equal(rerun.created,false);assert.equal(rerun.planned,false);assert.equal(rerun.categoryId,f.categoryId);assert.ok(f.calls.every(c=>c.method==='GET'));
+  category.permission_overwrites.push({id:OTHER,type:0,allow:String(V),deny:'0'});f.calls.length=0;await assert.rejects(prepareTickets(f.api,{...opts,mode:'apply'}),/unexpected access policy/);assert.ok(f.calls.every(c=>c.method==='GET'));
+});
+test('ticket preparation fails closed for wrong guild, bot, support role and missing permissions',async()=>{
+  for(const [fixture,opts,pattern] of [[ticketFixture(),{guildId:OTHER},/verified Meta Code guild/],[ticketFixture({botId:OTHER}),{},/Unexpected bot/],[ticketFixture({guildName:'Other'}),{},/Target or bot membership/],[ticketFixture({supportPermissions:A}),{},/Support Team/],[ticketFixture({botPermissions:A}),{},/lacks exact required ticket permissions/],[ticketFixture({botPermissions:REQUIRED_PERMISSIONS}),{},/lacks exact required ticket permissions/]]){
+    await assert.rejects(prepareTickets(fixture.api,{guildId:fixture.guildId,mode:'apply',...opts}),pattern);assert.ok(fixture.calls.every(c=>c.method==='GET'));
+  }
+  const f=ticketFixture({botPermissions:REQUIRED_PERMISSIONS});const r=await prepareTickets(f.api,{guildId:f.guildId,mode:'dry-run'});assert.equal(r.ready,false);assert.equal(r.planned,false);assert.deepEqual(r.missingPermissions,['Attach Files','Create Public Threads','Create Private Threads','Send Messages in Threads']);assert.ok(f.calls.every(c=>c.method==='GET'));
 });

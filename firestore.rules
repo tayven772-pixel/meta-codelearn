@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    // Set this from the verified owner's Firebase Authentication UID before deploying.
+    // An empty value intentionally disables all owner access.
+    function careersOwnerUid() { return ''; } // CAREERS_OWNER_UID
+    function owner() { return verified() && careersOwnerUid() != '' && request.auth.uid == careersOwnerUid(); }
+    function bounded(s, low, high) { return s is string && s.size() >= low && s.size() <= high; }
+    function openingValid(d) {
+      return d.keys().hasOnly(['title','description','terms','open','createdAt','updatedAt'])
+        && d.keys().hasAll(['title','description','terms','open','createdAt','updatedAt'])
+        && bounded(d.title, 1, 100) && bounded(d.description, 1, 4000)
+        && bounded(d.terms, 1, 500) && d.open is bool
+        && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    match /careerOpenings/{openingId} {
+      allow get, list: if resource.data.open == true || owner();
+      allow create: if owner() && openingId.size() == 20 && openingValid(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if owner() && openingValid(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      // Close listings rather than deleting their history.
+      allow delete: if false;
+    }
+    function opening(id) { return get(/databases/$(database)/documents/careerOpenings/$(id)); }
+    function validApplication(d, applicationId) {
+      return d.keys().hasOnly(['openingId','openingTitle','applicantUid','contactEmail','message','consent','status','createdAt','updatedAt'])
+        && d.keys().hasAll(['openingId','openingTitle','applicantUid','contactEmail','message','consent','status','createdAt','updatedAt'])
+        && bounded(d.openingId, 20, 20) && applicationId == d.openingId + '_' + request.auth.uid
+        && d.applicantUid == request.auth.uid && d.contactEmail == request.auth.token.email
+        && bounded(d.contactEmail, 1, 320) && bounded(d.message, 10, 3000)
+        && d.consent == true && d.status == 'submitted'
+        && d.createdAt == request.time && d.updatedAt == request.time
+        && opening(d.openingId).data.open == true
+        && d.openingTitle == opening(d.openingId).data.title;
+    }
+    match /careerApplications/{applicationId} {
+      allow get, list: if owner() || (verified() && resource.data.applicantUid == request.auth.uid);
+      allow create: if verified() && validApplication(request.resource.data, applicationId);
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        && request.resource.data.status in ['submitted','reviewing','accepted','declined']
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if owner() || (verified() && resource.data.applicantUid == request.auth.uid);
+    }
+  }
+}

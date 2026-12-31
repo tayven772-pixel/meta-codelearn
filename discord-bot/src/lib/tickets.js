@@ -49,14 +49,13 @@ export async function ensureStaffRolePingable(guild, role) {
 const isStaff = (interaction, roleId) =>
   Boolean(
     interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
-    (roleId && interaction.member?.roles?.cache?.has(roleId))
+    (roleId && roleId !== interaction.guildId && interaction.member?.roles?.cache?.has(roleId))
   );
 
 async function replyPrivate(interaction, content, components = []) {
-  const payload = { content, flags: MessageFlags.Ephemeral, ...(components.length ? { components } : {}) };
-  if (interaction.deferred || interaction.replied) {
-    return interaction.followUp(payload);
-  }
+  const payload = { content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] }, ...(components.length ? { components } : {}) };
+  if (interaction.deferred && !interaction.replied) { const { flags, ...edit } = payload; return interaction.editReply(edit); }
+  if (interaction.replied) return interaction.followUp(payload);
   return interaction.reply(payload);
 }
 
@@ -91,55 +90,28 @@ function ticketCloseConfirmationRow(ticketId) {
   );
 }
 
-async function archiveTicketTranscript(guild, channel, ticket, closedBy) {
-  const logChannelId = configured(guild.id, 'ticket_log_channel_id');
-  const logChannel = logChannelId ? await guild.channels.fetch(logChannelId).catch(() => null) : null;
-  if (!logChannel || !logChannel.isTextBased() || typeof logChannel.send !== 'function') {
-    throw new Error('The configured ticket log channel is unavailable; the ticket was not deleted.');
-  }
-  const messages = [];
-  let before;
-  for (let page = 0; page < 20; page++) {
-    const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
-    if (!batch.size) break;
-    messages.push(...batch.values());
-    before = batch.last().id;
-    if (batch.size < 100) break;
-  }
-  const transcript = messages.sort((a, b) => a.createdTimestamp - b.createdTimestamp)
-    .map(message => '[' + new Date(message.createdTimestamp).toISOString() + '] ' +
-      message.author.tag + ': ' + (message.content || '[No text content]'))
-    .join('\n');
-  const file = new AttachmentBuilder(Buffer.from(transcript || 'No messages to include.', 'utf8'),
-    { name: 'ticket-' + ticket.id + '-transcript.txt' });
-  await logChannel.send({
-    content: 'ID: #' + ticket.id + ' · Ticket closed by <@' + closedBy.id +
-      '> · Archived from <#' + channel.id + '>. Reopen with /ticket reopen id:' + ticket.id,
-    files: [file],
-    allowedMentions: { users: [closedBy.id] }
-  });
+// Closed ticket channels are retained. Never execute old scheduled deletions.
+export async function runPendingTicketDeletions(_client, database) {
+  database.prepare("UPDATE tickets SET delete_at = NULL WHERE delete_at IS NOT NULL").run();
 }
 
-export async function runPendingTicketDeletions(client, database) {
-  if (!database) throw new Error('Ticket deletion worker was not given a database connection.');
-  const due = database.prepare("SELECT id, guild_id, channel_id FROM tickets WHERE status = 'closed' AND delete_at IS NOT NULL AND delete_at <= ?")
-    .all(Date.now());
-  for (const ticket of due) {
-    const guild = client.guilds.cache.get(ticket.guild_id);
-    const channel = guild ? await guild.channels.fetch(ticket.channel_id).catch(() => null) : null;
-    if (channel) {
-      try { await channel.delete('Confirmed support ticket closure'); }
-      catch (error) {
-        console.error('Could not delete closed ticket #' + ticket.id + ':', error.message);
-        continue;
-      }
-    }
-    database.prepare('UPDATE tickets SET delete_at = NULL WHERE id = ? AND status = ?')
-      .run(ticket.id, 'closed');
-    console.log('Closed ticket #' + ticket.id + ' channel deletion completed.');
-  }
-}
-
+const creating = new Set();
+const closing = new Set();
+export const safeStaffRole = (guild, role) => Boolean(role && role.id !== guild.id && role.id !== guild.roles.everyone.id);
+export const safeLogChannel = (guild, channel, roleId) => {
+  if (!channel || channel.type !== ChannelType.GuildText || !channel.permissionOverwrites?.cache) return false;
+  if (channel.permissionsFor(guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel)) return false;
+  if (!channel.permissionsFor(roleId)?.has(PermissionFlagsBits.ViewChannel)) return false;
+  return [...channel.permissionOverwrites.cache.values()].every(overwrite =>
+    !overwrite.allow.has(PermissionFlagsBits.ViewChannel) ||
+      [roleId, guild.members.me?.id].includes(overwrite.id));
+};
+export const privateOverwrites = (guild, requesterId, staffRoleId, botId, closed = false) => [
+  { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+  { id: requesterId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory, ...(!closed ? [PermissionFlagsBits.SendMessages, PermissionFlagsBits.AttachFiles] : [])], ...(closed ? { deny: [PermissionFlagsBits.SendMessages, PermissionFlagsBits.AttachFiles] } : {}) },
+  { id: staffRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
+  { id: botId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.ManageMessages, PermissionFlagsBits.AttachFiles] }
+];
 
 async function reopenTicketById(interaction, database, guild, guildId, staffRoleId) {
   if (!isStaff(interaction, staffRoleId)) return replyPrivate(interaction, 'Only ticket staff can reopen tickets.');
@@ -151,12 +123,10 @@ async function reopenTicketById(interaction, database, guild, guildId, staffRole
   const categoryId = configured(guildId, 'ticket_category_id');
   const staffRole = staffRoleId ? await guild.roles.fetch(staffRoleId).catch(() => null) : null;
   const category = categoryId ? await guild.channels.fetch(categoryId).catch(() => null) : null;
-  if (!category || category.type !== ChannelType.GuildCategory || !staffRole) {
+  if (!category || category.type !== ChannelType.GuildCategory || !safeStaffRole(guild, staffRole)) {
     return replyPrivate(interaction, 'Ticket category or staff role is no longer configured. Ask an administrator to run /ticket setup.');
   }
-  if (!(await ensureStaffRolePingable(guild, staffRole))) {
-    return replyPrivate(interaction, 'Meta cannot notify the configured staff role. Make it mentionable or grant Meta Manage Roles with the staff role below its highest role.');
-  }
+
   const member = await guild.members.fetch(ticket.user_id).catch(() => null);
   if (!member) return replyPrivate(interaction, 'The original ticket creator is no longer in this server. They must rejoin before this ticket can be reopened.');
 
@@ -169,21 +139,14 @@ async function reopenTicketById(interaction, database, guild, guildId, staffRole
       type: ChannelType.GuildText,
       parent: category.id,
       topic: 'Ticket #' + ticket.id + ' · Reopened for ' + member.user.tag,
-      permissionOverwrites: [
-        { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-        { id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
-        { id: staffRole.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
-        { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.ManageMessages, PermissionFlagsBits.AttachFiles] }
-      ],
+      permissionOverwrites: privateOverwrites(guild, ticket.user_id, staffRole.id, interaction.client.user.id),
       reason: 'Reopen support ticket #' + ticket.id
     });
   } else {
-    await channel.permissionOverwrites.edit(ticket.user_id, {
-      ViewChannel: true, SendMessages: true, ReadMessageHistory: true, AttachFiles: true
-    });
+    await channel.permissionOverwrites.set(privateOverwrites(guild, ticket.user_id, staffRole.id, interaction.client.user.id));
   }
 
-  database.prepare("UPDATE tickets SET status = 'open', channel_id = ?, closed_at = NULL, delete_at = NULL WHERE id = ?")
+  database.prepare("UPDATE tickets SET status = 'open', channel_id = ?, closed_at = NULL, delete_at = NULL, claimed_by = NULL WHERE id = ?")
     .run(channel.id, ticket.id);
   await channel.send({
     content: '<@' + ticket.user_id + '> <@&' + staffRole.id + '>',
@@ -195,7 +158,7 @@ async function reopenTicketById(interaction, database, guild, guildId, staffRole
   });
   const logId = configured(guildId, 'ticket_log_channel_id');
   const logChannel = logId ? await guild.channels.fetch(logId).catch(() => null) : null;
-  if (logChannel?.isTextBased()) {
+  if (safeLogChannel(guild, logChannel, staffRoleId)) {
     await logChannel.send({
       content: 'ID: #' + ticket.id + ' · Ticket reopened by <@' + interaction.user.id +
         '>. Original creator: <@' + ticket.user_id + '> · New channel: <#' + channel.id + '>.',
@@ -228,7 +191,7 @@ async function handleTicketControlButton(interaction, database) {
     }
     await interaction.reply({
       content: 'Are you sure you want to close ticket #' + ticket.id +
-        '? The conversation will be archived, then this channel will be deleted.',
+        '? The channel will be retained privately and become read-only for the requester.',
       components: [ticketCloseConfirmationRow(ticket.id)],
       flags: MessageFlags.Ephemeral
     });
@@ -242,30 +205,18 @@ async function handleTicketControlButton(interaction, database) {
     await interaction.update({ content: 'This ticket is already closing or closed.', components: [] });
     return true;
   }
-  await interaction.update({ content: 'Archiving ticket #' + ticket.id + ' before deletion…', components: [] });
+  if (closing.has(ticket.id)) { await interaction.update({content:'This ticket is already closing.',components:[]}); return true; }
+  closing.add(ticket.id);
   try {
-    await archiveTicketTranscript(interaction.guild, interaction.channel, ticket, interaction.user);
-  } catch (error) {
-    console.error('Ticket archive failed:', error.message);
-    await interaction.editReply({
-      content: 'I could not archive this ticket, so I did not delete the channel. Check the configured ticket log channel and try again.',
-      components: []
-    }).catch(() => {});
-    return true;
-  }
-  const delaySeconds = ticketCloseDelaySeconds(interaction.guildId);
-  const deleteAt = Date.now() + delaySeconds * 1000;
-  const scheduled = database.prepare("UPDATE tickets SET status = 'closed', closed_at = CURRENT_TIMESTAMP, delete_at = ? WHERE id = ? AND status = 'open'")
-    .run(deleteAt, ticket.id);
-  const savedSchedule = database.prepare('SELECT status, delete_at FROM tickets WHERE id = ?').get(ticket.id);
-  if (scheduled.changes !== 1 || savedSchedule?.status !== 'closed' || Number(savedSchedule.delete_at) !== deleteAt) {
-    throw new Error('Ticket #' + ticket.id + ' deletion deadline could not be saved to the ticket database.');
-  }
-  console.log('Scheduled deletion for ticket #' + ticket.id + ' at ' + deleteAt + ' (in ' + delaySeconds + ' seconds).');
-  await interaction.editReply({
-    content: 'Ticket #' + ticket.id + ' is closed. This channel will be deleted in ' +
-      delaySeconds + ' seconds. Reopen it with /ticket reopen id:' + ticket.id + '.'
-  });
+    await interaction.update({ content: 'Closing ticket privately…', components: [] });
+    const staffRole = staffRoleId ? await interaction.guild.roles.fetch(staffRoleId).catch(() => null) : null;
+    if (!safeStaffRole(interaction.guild, staffRole)) throw new Error('Staff role unavailable');
+    await interaction.channel.permissionOverwrites.set(privateOverwrites(interaction.guild, ticket.user_id, staffRole.id, interaction.client.user.id, true));
+    database.prepare("UPDATE tickets SET status = 'closed', closed_at = CURRENT_TIMESTAMP, delete_at = NULL WHERE id = ? AND status = 'open'").run(ticket.id);
+    await interaction.editReply({ content: 'Ticket closed and retained privately. The requester can read the conversation; staff can reopen it.', components: [] });
+  } catch {
+    await interaction.editReply({ content: 'Could not finish closing this ticket. It has not been deleted. Ask staff to review its permissions and retry.', components: [] }).catch(() => {});
+  } finally { closing.delete(ticket.id); }
   return true;
 }
 
@@ -277,6 +228,7 @@ export async function handleTicketCommand(interaction, db) {
   const guildId = guild.id;
   const staffRoleId = configured(guildId, 'ticket_staff_role_id');
 
+  if (sub === 'open') { return showTicketForm(interaction, ticketCategories(guildId)[0], 0, guildId); }
   if (sub === 'setup') {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       return replyPrivate(interaction, 'Only administrators can configure tickets.');
@@ -286,18 +238,11 @@ export async function handleTicketCommand(interaction, db) {
     const role = interaction.options.getRole('staff_role');
     const logChannel = interaction.options.getChannel('log_channel');
 
-    if (category.type !== ChannelType.GuildCategory ||
-        logChannel.type !== ChannelType.GuildText) {
-      return replyPrivate(interaction, 'Choose a category and a text channel.');
+    if (!safeStaffRole(guild, role) || category.type !== ChannelType.GuildCategory || !safeLogChannel(guild, logChannel, role.id)) {
+      return replyPrivate(interaction, 'Choose a category, a dedicated non-everyone staff role, and a staff-only log channel with explicit staff access.');
     }
 
-    const canNotifyStaff = await ensureStaffRolePingable(guild, role);
-    if (!canNotifyStaff) {
-      return replyPrivate(
-        interaction,
-        'I cannot enable staff pings. Give Meta the Manage Roles permission with the staff role below Meta’s highest role, or make the staff role mentionable, then run /ticket setup again.'
-      );
-    }
+
 
     setSetting(guildId, 'ticket_category_id', category.id);
     setSetting(guildId, 'ticket_staff_role_id', role.id);
@@ -314,6 +259,7 @@ export async function handleTicketCommand(interaction, db) {
   }
 
   if (sub === 'reopen') {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     return reopenTicketById(interaction, db, guild, guildId, staffRoleId);
   }
 
@@ -325,44 +271,27 @@ export async function handleTicketCommand(interaction, db) {
   const memberOwnsTicket = ticket.user_id === interaction.user.id;
   const staff = isStaff(interaction, staffRoleId);
 
+  if (sub === 'status') { if (!memberOwnsTicket && !staff) return replyPrivate(interaction, 'Only the requester or staff can view this ticket.'); return replyPrivate(interaction, 'Ticket #' + ticket.id + ': ' + ticket.status + (ticket.claimed_by ? ' · Claimed' : ' · Unclaimed')); }
   if (sub === 'claim') {
     if (!staff) return replyPrivate(interaction, 'Only ticket staff can claim tickets.');
     if (ticket.status !== 'open') return replyPrivate(interaction, 'This ticket is closed.');
 
-    db.prepare('UPDATE tickets SET claimed_by = ? WHERE id = ?')
-      .run(interaction.user.id, ticket.id);
-
-    await interaction.channel.send(`🎫 Ticket claimed by ${interaction.user}.`);
+    const result = db.prepare("UPDATE tickets SET claimed_by = ? WHERE id = ? AND status = 'open' AND claimed_by IS NULL").run(interaction.user.id, ticket.id);
+    if (!result.changes) return replyPrivate(interaction, 'This ticket is already claimed.');
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.channel.send({content:'Ticket claimed by staff.',allowedMentions:{parse:[]}});
     return replyPrivate(interaction, 'You claimed this ticket.');
   }
 
   if (sub === 'add' || sub === 'remove') {
-    if (!staff) return replyPrivate(interaction, 'Only ticket staff can manage ticket members.');
-
-    const user = interaction.options.getUser('member');
-    if (sub === 'remove' && user.id === ticket.user_id) {
-      return replyPrivate(interaction, 'The ticket creator cannot be removed from their ticket.');
-    }
-
-    await interaction.channel.permissionOverwrites.edit(user.id, {
-      ViewChannel: sub === 'add',
-      SendMessages: sub === 'add',
-      ReadMessageHistory: sub === 'add'
-    });
-
-    await interaction.channel.send(
-      sub === 'add'
-        ? `➕ ${user} was added by ${interaction.user}.`
-        : `➖ ${user} was removed by ${interaction.user}.`
-    );
-    return replyPrivate(interaction, `${user.tag} ${sub === 'add' ? 'added to' : 'removed from'} this ticket.`);
+    return replyPrivate(interaction, 'Private tickets are limited to the requester, configured support staff and bot. Member access cannot be added.');
   }
 
   if (sub === 'close') {
     if (!memberOwnsTicket && !staff) return replyPrivate(interaction, 'Only the ticket creator or ticket staff can close this ticket.');
     if (ticket.status === 'closed') return replyPrivate(interaction, 'This ticket is already closed.');
     return replyPrivate(interaction,
-      'Confirm closing ticket #' + ticket.id + '? The conversation will be archived, then this channel will be deleted.',
+      'Confirm closing ticket #' + ticket.id + '? The channel will be retained privately and become read-only for the requester.',
       [ticketCloseConfirmationRow(ticket.id)]);
   }
 
@@ -404,11 +333,12 @@ export async function handleTicketCommand(interaction, db) {
       ? await guild.channels.fetch(logChannelId).catch(() => null)
       : null;
 
-    if (!logChannel || !logChannel.isTextBased()) {
+    if (!safeLogChannel(guild, logChannel, staffRoleId)) {
       return replyPrivate(interaction, 'The ticket log channel is not configured. Ask an administrator to run /ticket setup.');
     }
 
     await logChannel.send({
+      allowedMentions: { parse: [] },
       content: `Transcript for ticket #${ticket.id}, created by ${interaction.user.tag}.`,
       files: [file]
     });
@@ -512,6 +442,11 @@ export async function handleTicketButton(interaction, db) {
   }
   selectedCategory = categories[categoryIndex];
 
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const creationKey = guildId + ':' + interaction.user.id;
+  if (creating.has(creationKey)) { await replyPrivate(interaction, 'Your ticket is already being created.'); return true; }
+  creating.add(creationKey);
+  try {
   const categoryId = configured(guildId, 'ticket_category_id');
   const staffRoleId = configured(guildId, 'ticket_staff_role_id');
   if (!categoryId || !staffRoleId) {
@@ -528,33 +463,24 @@ export async function handleTicketButton(interaction, db) {
       await replyPrivate(interaction, 'You already have an open ticket: <#' + channel.id + '>');
       return true;
     }
-    db.prepare("UPDATE tickets SET status = 'closed', closed_at = CURRENT_TIMESTAMP WHERE channel_id = ?")
-      .run(existing.channel_id);
+    await replyPrivate(interaction, 'An open ticket record already exists but its channel could not be verified. Ask support staff to resolve it.');
+    return true;
   }
 
   const category = await guild.channels.fetch(categoryId).catch(() => null);
   const staffRole = await guild.roles.fetch(staffRoleId).catch(() => null);
-  if (!category || category.type !== ChannelType.GuildCategory || !staffRole) {
+  if (!category || category.type !== ChannelType.GuildCategory || !safeStaffRole(guild, staffRole)) {
     await replyPrivate(interaction, 'The configured ticket category or staff role no longer exists. Ask an administrator to run /ticket setup.');
     return true;
   }
 
-  const canNotifyStaff = await ensureStaffRolePingable(guild, staffRole);
-  if (!canNotifyStaff) {
-    await replyPrivate(
-      interaction,
-      'The ticket staff role cannot be pinged yet. Ask an administrator to make it mentionable or give Meta Manage Roles with the staff role below Meta’s highest role.'
-    );
-    return true;
-  }
+
 
   const questions = ticketQuestions(guildId);
   const answers = questions.map((question, index) => ({
     question,
     answer: interaction.fields.getTextInputValue('ticket_answer_' + index)
   }));
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
   const safeName = interaction.user.username.toLowerCase()
     .replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').slice(0, 35) || 'member';
   const categorySlug = selectedCategory.toLowerCase()
@@ -566,12 +492,7 @@ export async function handleTicketButton(interaction, db) {
       type: ChannelType.GuildText,
       parent: category.id,
       topic: 'Ticket category: ' + selectedCategory + ' · Opened by ' + interaction.user.tag + ' (' + interaction.user.id + ')',
-      permissionOverwrites: [
-        { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-        { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
-        { id: staffRole.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
-        { id: interaction.client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.ManageMessages, PermissionFlagsBits.AttachFiles] }
-      ],
+      permissionOverwrites: privateOverwrites(guild, interaction.user.id, staffRole.id, interaction.client.user.id),
       reason: 'Support ticket opened by ' + interaction.user.tag
     });
 
@@ -599,7 +520,7 @@ export async function handleTicketButton(interaction, db) {
     await interaction.editReply('Your private **' + selectedCategory + '** ticket has been created: <#' + channel.id + '>');
     const logChannelId = configured(guildId, 'ticket_log_channel_id');
     const logChannel = logChannelId ? await guild.channels.fetch(logChannelId).catch(() => null) : null;
-    if (logChannel?.isTextBased()) {
+    if (safeLogChannel(guild, logChannel, staffRoleId)) {
       await logChannel.send({
         content: 'ID: #' + insert.lastInsertRowid + ' · <@&' + staffRole.id + '> · 🎫 Ticket #' + insert.lastInsertRowid +
           ' (' + selectedCategory + ') opened by <@' + interaction.user.id + '> in <#' + channel.id + '>. Please respond when available.',
@@ -607,14 +528,15 @@ export async function handleTicketButton(interaction, db) {
           roles: [staffRole.id],
           users: [interaction.user.id]
         }
-      });
+      }).catch(() => {});
     }
   } catch (error) {
-    if (channel) await channel.delete('Ticket setup failed').catch(() => {});
+    // Retain any created private channel; never delete user data on failure.
     console.error('Ticket creation failed:', error.message);
     await interaction.editReply('I could not create your ticket. Please contact a server administrator.').catch(() => {});
   }
   return true;
+  } finally { creating.delete(creationKey); }
 }
 
 export async function handleTicketPanelCommand(interaction) {
@@ -652,7 +574,8 @@ export async function handleTicketPanelCommand(interaction) {
       })));
     components.push(new ActionRowBuilder().addComponents(menu));
   }
-  await interaction.channel.send({ embeds: [embed], components });
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await interaction.channel.send({ embeds: [embed], components, allowedMentions: {parse:[]} });
   await replyPrivate(interaction, 'Ticket panel posted using the ' + style + ' layout. The form appears before a ticket channel is created.');
   return true;
 }

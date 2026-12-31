@@ -3,16 +3,16 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Preview/create resources or preview/archive redundant channels'
+        description: 'Preview/create resources, archive channels, prepare private tickets or register HTTP commands'
         type: choice
-        options: [dry-run, apply, simplify-dry-run, simplify-apply]
+        options: [dry-run, apply, simplify-dry-run, simplify-apply, ticket-prepare-dry-run, ticket-prepare-apply, register-http]
         default: dry-run
       guild_id:
-        description: 'Optional for initial setup; exact verified guild ID required for simplify modes'
+        description: 'Optional for initial setup; exact verified guild ID required for simplify, ticket and HTTP registration modes'
         type: string
         required: false
       confirmation:
-        description: 'For creation apply, type PROVISION_META_CODE; for archive apply, type SIMPLIFY_META_CODE'
+        description: 'For creation apply, type PROVISION_META_CODE; archive apply SIMPLIFY_META_CODE; ticket apply PREPARE_META_TICKETS; HTTP registration REGISTER_META_HTTP'
         type: string
         required: false
 permissions:
@@ -38,11 +38,20 @@ jobs:
         with:
           persist-credentials: false
       - name: Test isolated provisioning logic
-        run: node --test tools/discord/provision.test.mjs
+        run: node --test tools/discord/provision.test.mjs tests/discord-register-http.test.mjs
       - name: Run explicitly requested provisioning
+        if: inputs.mode != 'register-http'
         env:
           META_CODE_DISCORD_BOT_TOKEN: ${{ secrets.META_CODE_DISCORD_BOT_TOKEN }}
           META_CODE_DISCORD_CONFIRM: ${{ inputs.confirmation }}
           META_CODE_DISCORD_MODE: ${{ inputs.mode }}
           META_CODE_DISCORD_GUILD: ${{ inputs.guild_id }}
         run: node tools/discord/provision.mjs "$META_CODE_DISCORD_MODE" "$META_CODE_DISCORD_GUILD"
+      - name: Register reviewed HTTP commands in the verified guild
+        if: inputs.mode == 'register-http'
+        env:
+          DISCORD_HTTP_BOT_TOKEN: ${{ secrets.META_CODE_DISCORD_BOT_TOKEN }}
+          DISCORD_HTTP_APPLICATION_ID: '1587996832737263752'
+          DISCORD_HTTP_GUILD_ID: ${{ inputs.guild_id }}
+          DISCORD_HTTP_REGISTER_CONFIRM: ${{ inputs.confirmation }}
+        run: node scripts/register-discord-http.mjs

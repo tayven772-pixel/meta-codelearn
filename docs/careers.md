@@ -1,0 +1,22 @@
+# Careers setup and privacy
+
+Public URL: /careers (linked in the Company footer). No roles are seeded or advertised. The owner supplies the actual title, description, and engagement/compensation terms, including if unpaid. Acceptance is a private review status, not a contract or automated hiring decision.
+
+This feature uses the existing Firebase web app and verified email/Google authentication; Discord-only accounts must use a verified Firebase email or Google sign-in to apply. The free Firestore quota is sufficient for a modest hiring workflow; do not enable paid billing merely to deploy this feature. Confirm project and quota in Firebase before enabling.
+
+## Production setup (owner-authorized only)
+1. In the existing Firebase project's Authentication → Users page, confirm the owner's existing **verified** account and copy its immutable Firebase UID. Do not use email as authorization, create a second owner account, export a service-account credential, or send credentials to anyone. The UID is not a secret, but verify the value and project carefully. The owner can sign in using the same verified email/Google account they already use.
+2. Create/enable the default Cloud Firestore database in the existing Spark project if not already present. Confirm location and free-tier eligibility. Review any existing rules and merge carefully rather than replacing unrelated policy. In the reviewed rules, set the empty string in `careersOwnerUid()` to that exact verified owner's UID, keeping the rest of the rules unchanged. The frontend discovers owner access from an authenticated, server-only Firestore query that can succeed only for the verified owner, even if there are zero openings. No additional Vercel variable is necessary. Firestore rules remain the sole authorization authority. Deploy the reviewed rules via Firebase Console → Firestore Database → Rules, or `firebase deploy --only firestore:rules --project YOUR_EXISTING_PROJECT_ID`. No service account key, custom claim, extra indexes or paid services are necessary. The committed placeholder intentionally grants no owner access. Verify the account UID before publishing. To revoke or change owner access, redeploy reviewed rules with the UID removed or changed; no frontend config change is needed. The UI rediscovers the server capability when the account identity or token changes.
+3. Deploy the website only after rules are installed and tested. Sign in as owner and open /careers. Create, edit, and close openings; review applications and update statuses. No automatic contact, notifications, payment, or external job-board posting occurs.
+4. Applicant: sign in with verified Firebase account, open /careers, select an open role, supply a short message and explicit consent, and submit. The applicant sees private review status on the same page. Withdrawing deletes the application. One active application per account/opening is enforced; withdrawal allows reapplication while open.
+
+## Data handling
+Firestore stores verified email and UID, role title/ID, applicant's message, consent, timestamps, and review status. No résumé uploads, date of birth, home address, government identifiers, or phone numbers are required. Only the account and verified owner can read application records. Owner should delete applications once no longer necessary and handle account-deletion requests by deleting related application records; do not assume deleting an Auth account automatically erases Firestore documents. No public application data or public applicant reviews. Do not paste application data into external services. Public opening records must not contain private applicant or owner information.
+
+## Verification
+Run website checks with `npm run build` and `npx tsc --noEmit`. Run `node --test tests/careers-rules.test.mjs` with no emulator to see the explicit skip; for real rules tests use free Firebase tools and `@firebase/rules-unit-testing` installed locally (not runtime dependencies):
+```sh
+npm install --no-save --package-lock=false firebase-tools@14.27.0 @firebase/rules-unit-testing@5
+npx firebase emulators:exec --only firestore --project demo-meta-careers 'node --test tests/careers-rules.test.mjs'
+```
+The rules test refuses a remote emulator host and exercises the empty owner placeholder, exact verified owner UID, forged custom claim, unverified owner UID, guest, and distinct applicant accounts. The synthetic UID is inserted only in emulator rules.

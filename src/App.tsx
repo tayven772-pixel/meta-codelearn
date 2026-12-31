@@ -1,4 +1,3 @@
-
 import { createContext, Fragment, lazy, Suspense, useContext, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation, useParams } from 'wouter';
 import {
@@ -63,6 +62,7 @@ import {
 const CodePlaygroundPage = lazy(() => import('./CodePlayground'));
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
 const MetaAIPage = lazy(() => import('./MetaAIPage'));
+const CareersPage = lazy(() => import('./CareersPage'));
 
 import './global-search.css';
 
@@ -533,8 +533,8 @@ function useProgress() {
   }, [snapshot.storageKey, storageKey]);
 
   useEffect(() => {
-    if (!isLoaded || snapshot.storageKey !== storageKey) return;
-    localStorage.setItem(storageKey, JSON.stringify(snapshot.progress));
+    if (!isLoaded || snapshot.storageKey !== storageKey || storageKey !== `${PROGRESS_KEY}:${currentAccountScope()}`) return;
+    try { localStorage.setItem(storageKey, JSON.stringify(snapshot.progress)); } catch { return; }
     window.dispatchEvent(new CustomEvent(PROGRESS_EVENT, { detail: { storageKey } }));
   }, [isLoaded, snapshot, storageKey]);
 
@@ -593,6 +593,7 @@ function useProgress() {
   });
 
   const setSkillLevel = (skillLevel: LearnerSkillLevel) => setSnapshot((current) => {
+    if (storageKey !== `${PROGRESS_KEY}:${currentAccountScope()}`) return current;
     const currentProgress = current.storageKey === storageKey
       ? current.progress
       : readProgress(storageKey);
@@ -1057,6 +1058,7 @@ function HomePage() {
             </nav>
             <nav className="footer-col" aria-label="Company">
               <h3>Company</h3>
+              <Link href="/careers">Careers</Link>
               <Link href="/privacy">Privacy policy</Link>
               <Link href="/delete-account">Delete account</Link>
               <a href="/downloads/Meta-latest.apk" download="Meta.apk">Android app (APK)</a>
@@ -2001,7 +2003,7 @@ const SETTINGS_SECTIONS = [
   { id: 'profile', label: 'Profile', icon: User, keywords: 'account display name username email picture avatar photo' },
   { id: 'plan', label: 'Plan & billing', icon: CreditCard, keywords: 'subscription ai credits allowance usage invoices receipts payment card upgrade pricing free paid' },
   { id: 'notifications', label: 'Notifications', icon: Bell, keywords: 'reminders updates new lessons features product community discord billing email' },
-  { id: 'learning', label: 'Learning', icon: BookOpen, keywords: 'language coding python javascript typescript html css java c c++ c# go rust sql ruby hints exercises lessons beginner' },
+  { id: 'learning', label: 'Learning', icon: BookOpen, keywords: 'language coding python javascript typescript html css java c c++ c# go rust sql ruby hints exercises lessons beginner intermediate pro expert advanced experience proficiency skill level difficulty' },
   { id: 'appearance', label: 'Appearance', icon: Palette, keywords: 'theme dark light mode reduced motion animation accessibility' },
   { id: 'editor', label: 'Editor & projects', icon: Settings, keywords: 'code editor project tab files preview chat text size font word wrap wrapping workspace helper hints' },
   { id: 'privacy', label: 'Privacy & data', icon: Shield, keywords: 'export download backup reset progress completed quizzes xp delete account policy storage' },
@@ -2010,6 +2012,11 @@ const SETTINGS_SECTIONS = [
 
 function SettingsPage() {
   const { theme, toggleTheme } = useTheme();
+  const { progress, setSkillLevel } = useProgress();
+  const selectedSkillLevel = learnerSkillLevels.find(option => option.id === progress.skillLevel) ?? learnerSkillLevels[0];
+  useEffect(() => {
+    if (window.location.hash === '#learning') document.getElementById('learning')?.scrollIntoView({ block: 'start' });
+  }, []);
   const [defaultTab, setDefaultTab] = useState<'files' | 'preview' | 'chat'>(() => {
     try {
       const saved = localStorage.getItem('meta-default-project-tab');
@@ -2344,10 +2351,29 @@ function SettingsPage() {
               <div className="settings-card-head">
                 <div>
                   <h2 id="settings-learning-heading"><BookOpen aria-hidden="true" /> Learning preferences</h2>
-                  <p>Choose your default coding language and how much guidance you want when a lesson opens.</p>
+                  <p>Choose your experience level, default coding language, and how much guidance you want when a lesson opens.</p>
                 </div>
               </div>
               <div className="settings-rows">
+                <div className="settings-row">
+                  <div>
+                    <strong>Coding experience</strong>
+                    <span id="settings-coding-experience-description">{selectedSkillLevel.description} Choose any level, anytime. This updates learning guidance in this browser without changing completed work, XP, or your subscription.</span>
+                  </div>
+                  <select
+                    className="settings-select"
+                    value={selectedSkillLevel.id}
+                    onChange={(event) => {
+                      const next = learnerSkillLevels.find(option => option.id === event.target.value);
+                      if (next) setSkillLevel(next.id);
+                    }}
+                    aria-label="Coding experience"
+                    aria-describedby="settings-coding-experience-description"
+                    data-testid="select-learning-experience"
+                  >
+                    {learnerSkillLevels.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+                  </select>
+                </div>
                 <div className="settings-row">
                   <div>
                     <strong>Default coding language</strong>
@@ -3172,6 +3198,7 @@ function PrivacyPage() {
 
         <h2>5. AI features and third-party services</h2>
         <p>When you ask for AI help, relevant prompts, code, files, and recent conversation context are sent to OpenAI through the configured API so it can produce the requested response. Meta's current AI endpoint does not save those prompts or responses in the Meta account database, but the project content and conversation history may remain in your browser storage. OpenAI processes API requests under its own applicable terms and data-use practices. Please review <a className="policy-link" href="https://platform.openai.com/docs/guides/your-data" target="_blank" rel="noreferrer">OpenAI’s API data guidance</a> and <a className="policy-link" href="https://openai.com/policies/privacy-policy/" target="_blank" rel="noreferrer">OpenAI’s privacy policy</a>.</p>
+        <p>If you apply through Careers, Meta Code stores your verified email, account ID, role, application message, consent, review status and timestamps in Google Cloud Firestore to review your application. Only you and the authorized hiring owner may access your application. You can withdraw and delete it on the Careers page; account-deletion requests should also cover careers application records. Do not include sensitive identifiers or passwords in your application.</p>
         <p>The service also relies on service providers for infrastructure and email delivery. Google Firebase Authentication is used for email/password and Google sign-in and for sending verification and password reset messages. Google also hosts fonts. Discord is used when you choose Discord sign-in. These providers may receive information needed to deliver their service and are governed by their own policies: <a className="policy-link" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a> and <a className="policy-link" href="https://discord.com/privacy/policy/" target="_blank" rel="noreferrer">Discord Privacy Policy</a>.</p>
         <p>Paid Builder and Pro checkout is not available and this site does not link to live or test payment pages. Do not enter payment details for those plans. If payment features are introduced, this notice will be updated; see <a className="policy-link" href="https://stripe.com/privacy" target="_blank" rel="noreferrer">Stripe's privacy policy</a> for information about the provider.</p>
 
@@ -3262,7 +3289,7 @@ function ProgressionSection({
               </button>
             ))}
           </div>
-          <p className="skill-level-advice" data-testid="text-skill-level-advice">{skillAdvice[skillLevel]}</p>
+          <p className="skill-level-advice" data-testid="text-skill-level-advice">{skillAdvice[skillLevel]} <Link href="/settings#learning" className="policy-link">Change in Settings</Link></p>
         </fieldset>
       </div>
 
@@ -4460,6 +4487,7 @@ function MainRoutes() {
       <Route path="/projects" component={() => <ProtectedRoute><ProjectsPage /></ProtectedRoute>} />
       <Route path="/settings" component={() => <ProtectedRoute><SettingsPage /></ProtectedRoute>} />
       <Route path="/pricing" component={PricingPage} />
+      <Route path="/careers" component={() => <AppShell><CareersPage /></AppShell>} />
       <Route path="/privacy" component={PrivacyPage} />
       <Route path="/delete-account" component={DeleteAccountPage} />
       <Route path="/verify-email" component={VerifyEmailPage} />
