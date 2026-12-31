@@ -12,22 +12,7 @@ if (!token || !clientId) {
   process.exit(1);
 }
 
-const commands = [
-  new SlashCommandBuilder()
-    .setName('meta')
-    .setDescription('Open Meta CodeLearn and explore coding lessons'),
-  new SlashCommandBuilder()
-    .setName('lessons')
-    .setDescription('Get Meta CodeLearn learning links'),
-  new SlashCommandBuilder()
-    .setName('ping')
-    .setDescription('Check whether the Meta bot is online'),
-  new SlashCommandBuilder()
-    .setName('setup-applications')
-    .setDescription('Post the staff application panel in this channel'),
-  ticketCommand,
-  serverSetupCommand,
-].map(command => command.toJSON());
+import { commands } from './lib/command-registry.js';
 
 const rest = new REST({ version: '10' }).setToken(token);
 

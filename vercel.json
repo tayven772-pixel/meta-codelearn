@@ -24,6 +24,7 @@
     { "source": "/projects", "destination": "/index.html" },
     { "source": "/projects/(.*)", "destination": "/index.html" },
     { "source": "/settings", "destination": "/index.html" },
+    { "source": "/careers", "destination": "/index.html" },
     { "source": "/pricing", "destination": "/index.html" },
     { "source": "/privacy", "destination": "/index.html" },
     { "source": "/delete-account", "destination": "/index.html" },

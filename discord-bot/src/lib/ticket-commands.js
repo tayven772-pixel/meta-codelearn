@@ -6,6 +6,8 @@ import {
 export const ticketCommand = new SlashCommandBuilder()
   .setName('ticket')
   .setDescription('Manage Meta CodeLearn support tickets')
+  .addSubcommand(sub => sub.setName('open').setDescription('Open a private support ticket'))
+  .addSubcommand(sub => sub.setName('status').setDescription('Check the current ticket status'))
   .addSubcommand(sub =>
     sub.setName('setup')
       .setDescription('Configure the ticket system')
@@ -34,24 +36,6 @@ export const ticketCommand = new SlashCommandBuilder()
   .addSubcommand(sub =>
     sub.setName('claim')
       .setDescription('Claim the current ticket')
-  )
-  .addSubcommand(sub =>
-    sub.setName('add')
-      .setDescription('Give a member access to the current ticket')
-      .addUserOption(option =>
-        option.setName('member')
-          .setDescription('Member to add')
-          .setRequired(true)
-      )
-  )
-  .addSubcommand(sub =>
-    sub.setName('remove')
-      .setDescription('Remove a member from the current ticket')
-      .addUserOption(option =>
-        option.setName('member')
-          .setDescription('Member to remove')
-          .setRequired(true)
-      )
   )
   .addSubcommand(sub =>
     sub.setName('close')

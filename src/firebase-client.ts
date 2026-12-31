@@ -34,6 +34,9 @@ function authClient(): Auth {
   });
 }
 
+// Reuse the same Firebase app and verified account for Firestore careers.
+export function careersAuthClient(): Auth { return authClient(); }
+
 function codeOf(error: unknown): string {
   return error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
 }
