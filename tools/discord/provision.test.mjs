@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { APPLICATION_ID, categories, roles, makeApi, provision, REQUIRED_PERMISSIONS } from './provision.mjs';
+import { APPLICATION_ID, categories, roles, makeApi, provision, simplify, REQUIRED_PERMISSIONS } from './provision.mjs';
 const GUILD='100000000000000001', OTHER='100000000000000002', BOTROLE='100000000000000003';
 const V=1n<<10n,S=1n<<11n,A=1n<<3n;
 function fake({guilds=[{id:GUILD,name:'Meta Code'},{id:OTHER,name:'Unrelated'}], botId=APPLICATION_ID, failAt, initialRoles=[], initialChannels=[], botPermissions=A, everyonePermissions=V|S}={}) {
@@ -74,4 +74,21 @@ test('bootstrap uses exactly the five expected bot grants plus defaults, never a
 test('optional writes not granted to anybody need no invalid overwrite; existing undisallowable writes fail closed',async()=>{
   const f=fake({botPermissions:REQUIRED_PERMISSIONS});await provision(f.api,{mode:'apply'});const rules=f.channels.find(c=>c.name==='rules');assert.equal(BigInt(rules.permission_overwrites.find(o=>o.id===GUILD).deny),S);
   const g=fake({botPermissions:REQUIRED_PERMISSIONS,initialRoles:[{id:OTHER,name:'Extra',position:1,permissions:String(1n<<35n)}]});await assert.rejects(provision(g.api,{mode:'apply'}),/cannot safely make read-only/);assert.ok(g.calls.every(c=>c.method==='GET'));
+});
+
+test('simplification dry run, conflict refusal, apply, and no-op rerun with tied role positions',async()=>{
+ const guildId='1587998531606679645',botId=APPLICATION_ID,botRole='1587996832737263753';let next=1587998531606679700n;
+ const V=1n<<10n,S=1n<<11n,H=1n<<16n;
+ const roleList=[{id:guildId,name:'@everyone',permissions:'0',position:0},{id:botRole,name:'Meta',permissions:String(REQUIRED_PERMISSIONS),position:1,managed:true},...roles.map(([name,,permissions])=>({id:String(next++),name,permissions:String(permissions),position:1,managed:false}))];
+ const roleMap=new Map(roleList.map(r=>[r.name,r.id]));
+ const ow=(id,type,allow=0n,deny=0n)=>({id,type,allow:String(allow),deny:String(deny)});
+ const rows=policy=>policy==='public'?[]:[ow(guildId,0,policy==='readOnly'?V|H:0n,policy==='readOnly'?S:V),ow(botId,1,V|S|H),...['Founder','Administrator','Moderator',...(policy==='moderators'?[]:['Support Team'])].map(name=>ow(roleMap.get(name),0,V|S|H))];
+ const channels=[];for(const category of categories){const cat={id:String(next++),name:category.name,type:4,permission_overwrites:rows(category.policy)};channels.push(cat);for(const spec of category.channels)channels.push({...spec,id:String(next++),parent_id:cat.id,permission_overwrites:rows(spec.policy)});}
+ const calls=[];const api=async(method,path,body)=>{calls.push({method,path,body});if(path==='/users/@me')return{id:botId,bot:true};if(path==='/oauth2/applications/@me')return{id:botId};if(path.endsWith('/roles'))return roleList;if(path.endsWith('/channels'))return channels;if(path.endsWith('/members/'+botId))return{user:{id:botId},roles:[botRole]};if(path==='/guilds/'+guildId)return{id:guildId,name:'Meta Code'};if(method==='PATCH'){const c=channels.find(c=>path==='/channels/'+c.id);Object.assign(c,body);return c;}throw new Error('unexpected route');};
+ const staffBefore=JSON.stringify(channels.filter(c=>c.name==='🔐 STAFF HQ'||['staff-chat','ticket-logs','moderation-logs','staff-applications'].includes(c.name)));
+ let r=await simplify(api,{mode:'dry-run',guildId});assert.equal(r.planned,28);assert.equal(r.diagnostics.length,7);assert.ok(r.diagnostics.every(r=>r.actual[0].belowBot));assert.ok(calls.every(c=>c.method==='GET'));
+ const founder=roleList.find(r=>r.name==='Founder'),old=founder.permissions;founder.permissions='0';calls.length=0;await assert.rejects(simplify(api,{mode:'apply',guildId}),/Unexpected bootstrap role Founder/);assert.ok(calls.every(c=>c.method==='GET'));founder.permissions=old;
+ const bad=channels.find(c=>c.name==='python-help');bad.permission_overwrites=[{id:guildId,type:0,allow:'1',deny:'0'}];calls.length=0;await assert.rejects(simplify(api,{mode:'apply',guildId}));assert.ok(calls.every(c=>c.method==='GET'));bad.permission_overwrites=[];
+ r=await simplify(api,{mode:'apply',guildId});assert.equal(r.planned,28);assert.equal(calls.filter(c=>c.method==='PATCH').length,28);assert.equal(channels.filter(c=>c.type!==4&&c.permission_overwrites.length===0).length,10);assert.ok(channels.find(c=>c.name==='general-chat').permission_overwrites.length===0);assert.equal(JSON.stringify(channels.filter(c=>c.name==='🔐 STAFF HQ'||['staff-chat','ticket-logs','moderation-logs','staff-applications'].includes(c.name))),staffBefore);
+ calls.length=0;r=await simplify(api,{mode:'dry-run',guildId});assert.equal(r.planned,0);assert.equal(r.archived,28);assert.ok(calls.every(c=>c.method==='GET'));
 });

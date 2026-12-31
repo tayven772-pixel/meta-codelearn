@@ -41,7 +41,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export function makeApi(token, { fetcher = globalThis.fetch, pause = sleep } = {}) {
   if (typeof token !== 'string' || !token.trim() || /\s/.test(token)) throw new Error('Missing or invalid bot token.');
   return async (method, path, body) => {
-    if (!/^\/(?:users\/@me(?:\/guilds(?:\?[^ ]*)?)?|oauth2\/applications\/@me|guilds\/\d+(?:\/(?:roles|channels|members\/\d+))?|channels\/\d+\/messages(?:\?[^ ]*)?)$/.test(path)) throw new Error('Unexpected API route.');
+    if (!(method==='PATCH' && /^\/channels\/\d{17,20}$/.test(path)) && !/^\/(?:users\/@me(?:\/guilds(?:\?[^ ]*)?)?|oauth2\/applications\/@me|guilds\/\d+(?:\/(?:roles|channels|members\/\d+))?|channels\/\d+\/messages(?:\?[^ ]*)?)$/.test(path)) throw new Error('Unexpected API route.');
     for (let attempt = 0; attempt < 6; attempt++) {
       let response;
       try { response = await fetcher(`https://discord.com/api/v10${path}`, { method, headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'DiscordBot (https://github.com/tayven772-pixel/meta-codelearn, 1.0.0)' }, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(20000) }); }
@@ -114,7 +114,7 @@ export async function provision(api, { mode, guildId } = {}) {
   for (const [name,color,perms] of roles) {
     const existing = exactOne(existingRoles, r => r.name === name, `role ${name}`);
     if (existing) {
-      if (existing.managed || bits(existing.permissions) !== perms || existing.position >= highest) throw new Error(`Existing role ${name} has different permissions or hierarchy; no changes made.`);
+      if (existing.managed || bits(existing.permissions) !== perms || existing.position >= highest) throw new Error(`Existing role ${name} has different permissions or hierarchy; no changes made. ${JSON.stringify(roleDiagnostics(existingRoles,ownRoles))}`);
       if (seenMissing || (previousRole && (previousRole.position < existing.position || (previousRole.position === existing.position && BigInt(previousRole.id) > BigInt(existing.id))))) throw new Error(`Existing role ${name} has an unexpected hierarchy; no changes made.`);
       roleMap.set(name, existing.id); previousRole = existing;
     } else {
@@ -191,11 +191,46 @@ export async function provision(api, { mode, guildId } = {}) {
   for (const seed of pendingSeeds) await seedOnce(seed.channel,seed.id);
   return summary;
 }
+export function roleDiagnostics(existingRoles, ownRoles) {
+  const highest=ownRoles.reduce((best,r)=>!best || r.position>best.position || (r.position===best.position && BigInt(r.id)<BigInt(best.id)) ? r:best,null);
+  return roles.map(([name,,expected])=>{const matches=existingRoles.filter(r=>r.name===name);return {name,expectedPermissions:String(expected),botPosition:highest?.position??null,matchingCount:matches.length,actual:matches.map(r=>({permissions:String(bits(r.permissions)),position:r.position,managed:!!r.managed,belowBot:!!highest&&(r.position<highest.position || (r.position===highest.position && BigInt(r.id)>BigInt(highest.id)))}))};});
+}
+export async function simplify(api,{mode,guildId}={}) {
+  if(!['dry-run','apply'].includes(mode)||guildId!=='1587998531606679645')throw new Error('Explicit mode and verified Meta Code guild ID required.');
+  const identity=await api('GET','/users/@me'),app=await api('GET','/oauth2/applications/@me');
+  if(!identity?.bot||identity.id!==APPLICATION_ID||app?.id!==APPLICATION_ID)throw new Error('Unexpected bot identity.');
+  const prefix='/guilds/'+guildId;
+  const [detail,existingRoles,channels,member]=await Promise.all([api('GET',prefix),api('GET',prefix+'/roles'),api('GET',prefix+'/channels'),api('GET',prefix+'/members/'+APPLICATION_ID)]);
+  if(detail.id!==guildId||detail.name!==GUILD_NAME||member.user?.id!==APPLICATION_ID||!Array.isArray(member.roles)||!Array.isArray(existingRoles)||!Array.isArray(channels))throw new Error('Target or bot membership invalid.');
+  const ownRoles=existingRoles.filter(r=>r.id===guildId||member.roles.includes(r.id));
+  const permissions=ownRoles.reduce((all,r)=>all|bits(r.permissions),0n);
+  if(!(permissions&ADMIN)&&(permissions&REQUIRED_PERMISSIONS)!==REQUIRED_PERMISSIONS)throw new Error('Insufficient bot permissions.');
+  const diagnostics=roleDiagnostics(existingRoles,ownRoles),roleMap=new Map();
+  for(const [name,,expected] of roles) {const existing=exactOne(existingRoles,r=>r.name===name,'role '+name);if(!existing||existing.managed||bits(existing.permissions)!==expected)throw new Error('Unexpected bootstrap role '+name+'; no changes made. '+JSON.stringify(diagnostics));roleMap.set(name,existing.id);}
+  const privateRows=desiredOverwrites('staff',guildId,APPLICATION_ID,roleMap,0n);
+  const privateKey=normalizedOverwrites(privateRows),publicKey=normalizedOverwrites([]);
+  const managedCategory=name=>{const c=exactOne(channels,c=>c.type===4&&c.name===name,'category '+name);if(!c)throw new Error('Missing category '+name);return c;};
+  const managedChannel=(category,name)=>{const c=exactOne(channels,c=>c.parent_id===category.id&&c.name===name,'channel '+name);if(!c||c.type!==0)throw new Error('Missing or unexpected channel '+name);return c;};
+  const staff=managedCategory('🔐 STAFF HQ');
+  if(normalizedOverwrites(staff.permission_overwrites)!==privateKey)throw new Error('Staff category policy differs; no changes made.');
+  for(const spec of categories.find(c=>c.name==='🔐 STAFF HQ').channels) {const c=managedChannel(staff,spec.name);if(normalizedOverwrites(c.permission_overwrites)!==normalizedOverwrites(desiredOverwrites(spec.policy,guildId,APPLICATION_ID,roleMap,0n)))throw new Error('Staff channel policy differs; no changes made.');}
+  const targets=[],archiveCategories=[];
+  for(const name of ['📚 LANGUAGE HELP','🛠️ LANGUAGE PROJECTS']) {const category=managedCategory(name),spec=categories.find(c=>c.name===name);if(channels.filter(c=>c.parent_id===category.id).length!==spec.channels.length)throw new Error('Unexpected children in '+name+'; no changes made.');for(const channel of spec.channels)targets.push(managedChannel(category,channel.name));archiveCategories.push(category);}
+  for(const [category,name] of [['💻 LEARN AND BUILD','github-and-projects'],['🛟 META SUPPORT','suggestions']])targets.push(managedChannel(managedCategory(category),name));
+  targets.push(...archiveCategories);
+  const plan=targets.map(c=>{const current=normalizedOverwrites(c.permission_overwrites);if(![publicKey,privateKey].includes(current))throw new Error('Unexpected existing access policy for '+c.name+'; no changes made.');return {id:c.id,name:c.name,needsArchive:current===publicKey};});
+  if(mode==='apply')for(const target of plan.filter(p=>p.needsArchive)){const updated=await api('PATCH','/channels/'+target.id,{permission_overwrites:privateRows});if(updated.id!==target.id||normalizedOverwrites(updated.permission_overwrites)!==privateKey)throw new Error('Archive verification failed. Re-run dry run.');}
+  return {guildId,mode,diagnostics,planned:plan.filter(p=>p.needsArchive).length,archived:plan.filter(p=>!p.needsArchive).length,targets:plan.map(({name,needsArchive})=>({name,needsArchive}))};
+}
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const [mode, guildId, ...extra] = process.argv.slice(2);
-    if (extra.length || (mode==='apply' && process.env.META_CODE_DISCORD_CONFIRM !== 'PROVISION_META_CODE')) throw new Error('Apply requires explicit PROVISION_META_CODE confirmation.');
-    const result=await provision(makeApi(process.env.META_CODE_DISCORD_BOT_TOKEN),{mode,guildId});
-    console.log(JSON.stringify(result));
-  } catch (error) { console.error(error instanceof Error ? error.message.replaceAll(process.env.META_CODE_DISCORD_BOT_TOKEN || '\0', '[redacted]') : 'Provisioning stopped.'); process.exitCode=1; }
+    const [mode,guildId,...extra]=process.argv.slice(2);
+    if(mode==='simplify-dry-run'||mode==='simplify-apply') {
+      if(extra.length||(mode==='simplify-apply'&&process.env.META_CODE_DISCORD_CONFIRM!=='SIMPLIFY_META_CODE'))throw new Error('Archive apply requires explicit SIMPLIFY_META_CODE confirmation.');
+      console.log(JSON.stringify(await simplify(makeApi(process.env.META_CODE_DISCORD_BOT_TOKEN),{mode:mode.slice(9),guildId})));
+    }else {
+      if(extra.length||(mode==='apply'&&process.env.META_CODE_DISCORD_CONFIRM!=='PROVISION_META_CODE'))throw new Error('Apply requires explicit PROVISION_META_CODE confirmation.');
+      console.log(JSON.stringify(await provision(makeApi(process.env.META_CODE_DISCORD_BOT_TOKEN),{mode,guildId})));
+    }
+  }catch(error){console.error(error instanceof Error?error.message.replaceAll(process.env.META_CODE_DISCORD_BOT_TOKEN||'\0','[redacted]'):'Provisioning stopped.');process.exitCode=1;}
 }
