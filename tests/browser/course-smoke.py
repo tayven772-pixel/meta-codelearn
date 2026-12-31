@@ -17,7 +17,7 @@ with sync_playwright() as p:
  ctx=browser.new_context(viewport={'width':1280,'height':900}); page=ctx.new_page(); errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
  def route(r):
   if not r.request.url.startswith(base): return r.abort()
-  if '/api/auth/me' in r.request.url:return r.fulfill(status=200,json={'user':{'id':user['id']}})
+  if '/api/auth/me' in r.request.url:return r.fulfill(status=200,json={'authenticated':True,'user':{'id':user['id'],'email':user['id']+'@test.invalid','verified':True,'provider':'firebase','signInProvider':'password','displayName':'Test learner','profilePicture':None}})
   if '/api/auth/discord/me' in r.request.url:return r.fulfill(status=200,json={'authenticated':False})
   if '/api/' in r.request.url:return r.fulfill(status=200,json={})
   return r.continue_()

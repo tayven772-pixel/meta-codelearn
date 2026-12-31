@@ -47,9 +47,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { languageFor, languages, lessonFor, lessons, type LearnerSkillLevel, type Lesson, type Progress } from './data/academy';
+import { languageFor, languageMonograms, languages, lessonFor, lessons, type LearnerSkillLevel, type Lesson, type Progress } from './data/academy';
 import { getProgressionStats, learnerSkillLevels } from './data/progression';
 import { Typewriter } from './components/Typewriter';
+import FirebaseDisplayName from './components/FirebaseDisplayName';
 import { courses, courseFor, courseHref, courseLessonHref, courseFinalHref, totalCourseLessons } from './data/courses';
 import { countCompletedCourseLessons, courseSummary, lessonIsComplete } from './lib/courseProgress';
 import { CoursesCatalog, CourseOverview, IndependentLesson, CourseFinal } from './CoursePages';
@@ -172,6 +173,61 @@ const playTracks: PlayTrack[] = [
   },
 ];
 
+// Keep the sample in the same language and tooling as the selected build path.
+// These are small illustrative snippets, not complete game or mod packages.
+const playTrackExamples: Record<string, { filename: string; language: string; lines: string[] }> = {
+  overview: { filename: 'first_project.js', language: 'JS', lines: [
+    '// Start with one small idea',
+    'const goal = "Make something useful";',
+    'console.log(goal);',
+    '// Build it one step at a time',
+  ] },
+  games: { filename: 'game.js', language: 'JS', lines: [
+    'let score = 0;',
+    'function collectCoin() {',
+    '  score += 1;',
+    '}',
+  ] },
+  websites: { filename: 'index.html', language: 'HTML', lines: [
+    '<main>',
+    '  <h1>My first site</h1>',
+    '  <button type="button">Say hello</button>',
+    '</main>',
+  ] },
+  apps: { filename: 'tasks.ts', language: 'TS', lines: [
+    'type Task = { done: boolean };',
+    'const tasks: Task[] = [];',
+    'tasks.push({ done: false });',
+    'console.log(tasks.length);',
+  ] },
+  roblox: { filename: 'collect_coin.luau', language: 'LUAU', lines: [
+    'local points = 0',
+    'local function collectCoin()',
+    '  points += 1',
+    'end',
+  ] },
+  mcbe: { filename: 'item.json', language: 'JSON', lines: [
+    '{ "format_version": "1.20.50",',
+    '  "minecraft:item": {',
+    '    "description": { "identifier": "meta:coin" },',
+    '    "components": { "minecraft:max_stack_size": 16 }',
+    '  } }',
+  ] },
+  mcje: { filename: 'tick.mcfunction', language: 'MCFUNCTION', lines: [
+    '# Run for players tagged runner',
+    'tellraw @a[tag=runner] {"text":"Go!"}',
+    'effect give @a[tag=runner] minecraft:speed 2 0 true',
+    '# Save in a Java Edition datapack',
+  ] },
+  'mcje-mods': { filename: 'ExampleMod.java', language: 'JAVA', lines: [
+    'public final class ExampleMod {',
+    '  public static int bonus(int score) {',
+    '    return score + 1;',
+    '  }',
+    '}',
+  ] },
+};
+
 type MetaProjectMessage = {
   role: 'user' | 'assistant';
   content: string;
@@ -260,11 +316,6 @@ function writeProjects(projects: MetaProject[]) {
   }
 }
 
-const META_STRIPE_TEST_LINKS: Record<string, string> = {
-  builder: 'https://buy.stripe.com/test_bJedR1cBEfOo2Yx3fzeEo00',
-  pro: 'https://buy.stripe.com/test_00w14f4580Tu8iRg2leEo01',
-};
-
 type Plan = {
   id: 'free' | 'builder' | 'pro';
   name: string;
@@ -277,7 +328,6 @@ type Plan = {
   description: string;
   bestFor: string;
   features: string[];
-  cta: string;
   featured?: boolean;
 };
 
@@ -299,9 +349,8 @@ const aiPlans: Plan[] = [
       '40 AI credits every month',
       'Up to 3 active projects',
       'Levels, XP, and milestone rewards',
-      'Progress saved to your account',
+      'Progress saved in this browser for your signed-in account',
     ],
-    cta: 'Start free',
   },
   {
     id: 'builder',
@@ -322,7 +371,6 @@ const aiPlans: Plan[] = [
       'Faster AI responses',
       'Email support',
     ],
-    cta: 'Choose Builder',
     featured: true,
   },
   {
@@ -344,7 +392,6 @@ const aiPlans: Plan[] = [
       'Priority AI queue',
       'Priority support',
     ],
-    cta: 'Choose Pro',
   },
 ];
 
@@ -566,6 +613,16 @@ const NAV_LINKS = [
   { href: '/pricing', label: 'Pricing', icon: Tag },
 ];
 
+// Use one route matcher for the desktop menu, mobile menu, and bottom dock.
+function isActiveDestination(location: string, href: string) {
+  const path = location.split(/[?#]/, 1)[0];
+  const within = (root: string) => path === root || path.startsWith(root + '/');
+  if (href === '/') return path === '/';
+  if (href === '/courses') return within('/courses') || within('/learn') || within('/play');
+  if (href === '/settings') return within('/settings') || within('/account');
+  return within(href);
+}
+
 function Header({ progressCount }: { progressCount: number }) {
   const [location, setLocation] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -631,7 +688,7 @@ function Header({ progressCount }: { progressCount: number }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
-  const isActive = (href: string) => (href === '/' ? location === '/' : location.startsWith(href));
+  const isActive = (href: string) => isActiveDestination(location, href);
 
   return (
     <header className="topbar">
@@ -661,13 +718,19 @@ function Header({ progressCount }: { progressCount: number }) {
         </span>
         <GlobalSearch />
         <ThemeToggle />
-        {authChecked && signedIn && (
+        {!authChecked ? (
+          <span className="header-auth-loading" role="status">Checking account…</span>
+        ) : signedIn ? (
           <button type="button" className="header-signout-button" onClick={() => void handleSignOut()} disabled={signingOut} data-testid="button-header-sign-out">
             <LogOut aria-hidden="true" />
             <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
           </button>
+        ) : (
+          <Link href="/sign-in" className="header-signin-link" data-testid="button-header-sign-in">
+            <User aria-hidden="true" /><span>Sign in</span>
+          </Link>
         )}
-        <Link href="/pricing" className="nav-cta" data-testid="link-nav-upgrade">Get Meta Pro</Link>
+        <Link href="/pricing" className="nav-cta" data-testid="link-nav-upgrade">View plans</Link>
         <button
           type="button"
           className="mobile-menu-button"
@@ -688,13 +751,13 @@ function Header({ progressCount }: { progressCount: number }) {
           </div>
           <nav className="mobile-nav-links" aria-label="Mobile navigation">
             {NAV_LINKS.map((item) => (
-              <Link key={item.href} href={item.href} className="mobile-nav-link" onClick={() => setMenuOpen(false)}>
+              <Link key={item.href} href={item.href} className={`mobile-nav-link${isActive(item.href) ? ' is-active' : ''}`} aria-current={isActive(item.href) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
                 <item.icon aria-hidden="true" />
                 <span>{item.label}</span>
                 <ArrowRight aria-hidden="true" />
               </Link>
             ))}
-            {authChecked && (signedIn ? (
+            {!authChecked ? <p className="mobile-nav-link" role="status">Checking account…</p> : signedIn ? (
               <button type="button" className="mobile-nav-link mobile-nav-action" onClick={() => void handleSignOut()} disabled={signingOut} data-testid="button-menu-sign-out">
                 <LogOut aria-hidden="true" />
                 <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
@@ -706,7 +769,7 @@ function Header({ progressCount }: { progressCount: number }) {
                 <span>Sign in</span>
                 <ArrowRight aria-hidden="true" />
               </Link>
-            ))}
+            )}
             {signOutError && <p className="header-signout-error" role="alert">{signOutError}</p>}
           </nav>
         </div>
@@ -718,34 +781,34 @@ function Header({ progressCount }: { progressCount: number }) {
 function AppShell({ children, showBottomNav = true, showHeader = true }: { children: ReactNode; showBottomNav?: boolean; showHeader?: boolean }) {
   const { progress } = useProgress();
   const [location] = useLocation();
-  const isActiveDestination = (href: string) => {
-    if (href === '/') return location === '/';
-    if (href === '/courses') return location.startsWith('/courses') || location.startsWith('/learn') || location === '/play' || location.startsWith('/play/');
-    return location === href || location.startsWith(`${href}/`);
-  };
+  const isActive = (href: string) => isActiveDestination(location, href);
   return (
     <div className="app-shell">
       {showHeader && <Header progressCount={countCompletedCourseLessons(courses, progress)} />}
       {children}
       {showBottomNav && (
         <nav className="bottom-workspace-nav" aria-label="Main navigation">
-          <Link href="/" className={`bottom-workspace-button${isActiveDestination('/') ? ' active' : ''}`} aria-current={isActiveDestination('/') ? 'page' : undefined} aria-label="Explore" data-testid="button-home">
+          <Link href="/" className={`bottom-workspace-button${isActive('/') ? ' active' : ''}`} aria-current={isActive('/') ? 'page' : undefined} aria-label="Explore" data-testid="button-home">
             <Compass aria-hidden="true" />
             <span>Explore</span>
           </Link>
-          <Link href="/courses" className={`bottom-workspace-button${isActiveDestination('/courses') ? ' active' : ''}`} aria-current={isActiveDestination('/courses') ? 'page' : undefined} aria-label="Lessons" data-testid="button-lessons">
+          <Link href="/courses" className={`bottom-workspace-button${isActive('/courses') ? ' active' : ''}`} aria-current={isActive('/courses') ? 'page' : undefined} aria-label="Lessons" data-testid="button-lessons">
             <BookOpen aria-hidden="true" />
             <span>Lessons</span>
           </Link>
-          <Link href="/projects" className={`bottom-workspace-button${isActiveDestination('/projects') ? ' active' : ''}`} aria-current={isActiveDestination('/projects') ? 'page' : undefined} aria-label="Projects" data-testid="button-projects">
+          <Link href="/playground" className={`bottom-workspace-button${isActive('/playground') ? ' active' : ''}`} aria-current={isActive('/playground') ? 'page' : undefined} aria-label="Playground" data-testid="button-playground">
+            <Code2 aria-hidden="true" />
+            <span>Playground</span>
+          </Link>
+          <Link href="/projects" className={`bottom-workspace-button${isActive('/projects') ? ' active' : ''}`} aria-current={isActive('/projects') ? 'page' : undefined} aria-label="Projects" data-testid="button-projects">
             <FolderKanban aria-hidden="true" />
             <span>Projects</span>
           </Link>
-          <Link href="/pricing" className={`bottom-workspace-button${isActiveDestination('/pricing') ? ' active' : ''}`} aria-current={isActiveDestination('/pricing') ? 'page' : undefined} aria-label="Plans and pricing" data-testid="button-pricing">
+          <Link href="/pricing" className={`bottom-workspace-button${isActive('/pricing') ? ' active' : ''}`} aria-current={isActive('/pricing') ? 'page' : undefined} aria-label="Plans and pricing" data-testid="button-pricing">
             <Tag aria-hidden="true" />
             <span>Plans</span>
           </Link>
-          <Link href="/settings" className={`bottom-workspace-button${isActiveDestination('/settings') ? ' active' : ''}`} aria-current={isActiveDestination('/settings') ? 'page' : undefined} aria-label="Settings" data-testid="button-settings">
+          <Link href="/settings" className={`bottom-workspace-button${isActive('/settings') ? ' active' : ''}`} aria-current={isActive('/settings') ? 'page' : undefined} aria-label="Settings" data-testid="button-settings">
             <Settings aria-hidden="true" />
             <span>Settings</span>
           </Link>
@@ -830,7 +893,7 @@ function HomePage() {
             <ul className="hero-trust">
               <li><Check aria-hidden="true" /> Free lessons, no card required</li>
               <li><Check aria-hidden="true" /> 12 separate courses &amp; 7 build tracks</li>
-              <li><Check aria-hidden="true" /> AI plans from $4.99/month</li>
+              <li><Check aria-hidden="true" /> Free learning; paid plans not yet available</li>
             </ul>
           </div>
           <div className="hero-visual" aria-label="A sample code card showing a greeting in Python">
@@ -916,7 +979,7 @@ function HomePage() {
               >
                 <span className="language-card-top">
                   <span className="language-name">{language.name}</span>
-                  <span className="language-initial">{language.name.slice(0, 2).toUpperCase()}</span>
+                  <span className="language-initial" aria-hidden="true">{languageMonograms[language.id] ?? language.name}</span>
                 </span>
                 <span className="language-description">{language.description}</span>
                 <span className="language-meta">
@@ -1063,7 +1126,7 @@ function LessonPlaySection() {
       <div className="play-grid">
         {playTracks.map((track) => (
           <Link href={`/play/${track.id}`} className="play-card" key={track.id} data-testid={`card-play-${track.id}`}>
-            <span className="play-card-icon" aria-hidden="true">{track.shortTitle.slice(0, 2).toUpperCase()}</span>
+            <span className="play-card-icon" aria-hidden="true">{({ games: "GAME", websites: "WEB", apps: "APP", roblox: "RBX", mcbe: "BE", mcje: "JE", "mcje-mods": "MOD" } as Record<string,string>)[track.id] ?? track.shortTitle}</span>
             <div>
               <strong>{track.title}</strong>
               <p>{track.description}</p>
@@ -1079,6 +1142,7 @@ function LessonPlaySection() {
 function PlayPage() {
   const params = useParams<{ track?: string }>();
   const selected = playTracks.find((track) => track.id === params.track);
+  const trackExample = playTrackExamples[selected?.id ?? 'overview'];
 
   return (
     <AppShell>
@@ -1109,18 +1173,20 @@ function PlayPage() {
               <Link href="/playground" className="button-ghost"><Code2 aria-hidden="true" /> Open code playground</Link>
             </div>
           </div>
-          <div className="hero-visual" aria-label="A sample code card showing a small programming project">
+          <div className="hero-visual" aria-label={`Sample code for ${selected?.title || "a first project"} in ${trackExample.language}`}>
             <span className="hero-note">FIG. 02 / LEARN BY MAKING</span>
             <div className="atlas-card">
               <div className="code-window-head">
                 <span className="window-dots"><i /><i /><i /></span>
-                <span>{selected ? `${selected.shortTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_project.js` : 'first_project.js'}</span>
-                <span>JS</span>
+                <span>{trackExample.filename}</span>
+                <span>{trackExample.language}</span>
               </div>
-              <div className="code-row"><span className="line-no">01</span><span><span className="code-comment">// Start with one small idea</span></span></div>
-              <div className="code-row"><span className="line-no">02</span><span><span className="code-key">const</span> project = <span className="code-string">"your idea"</span>;</span></div>
-              <div className="code-row"><span className="line-no">03</span><span><span className="code-key">learn</span>(project);</span></div>
-              <div className="code-row"><span className="line-no">04</span><span><span className="code-comment">// Then make it your own</span></span></div>
+              {trackExample.lines.map((line, index) => (
+                <div className="code-row" key={index}>
+                  <span className="line-no" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                  <span className={/^\s*(?:\/\/|#)/.test(line) ? 'code-comment' : undefined}>{line}</span>
+                </div>
+              ))}
             </div>
             <div className="visual-stamp"><span><b>{selected ? selected.projects.length : playTracks.length}</b><br />{selected ? 'build steps' : 'paths to build'}</span></div>
           </div>
@@ -1999,37 +2065,6 @@ function SettingsPage() {
   const [creditLimit, setCreditLimit] = useState(40);
   const [creditsUsed, setCreditsUsed] = useState<number | null>(null);
 
-  const [profile, setProfile] = useState<{
-    email: string;
-    displayName: string;
-    username: string;
-    avatarPng: string | null;
-    googlePicture: string | null;
-  } | null>(null);
-  const [profileLoading, setProfileLoading] = useState(true);
-  const [profileSaving, setProfileSaving] = useState(false);
-  const [profileMessage, setProfileMessage] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/auth/profile', { credentials: 'same-origin' })
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Could not load your profile.');
-        return data.profile;
-      })
-      .then(data => {
-        if (active) setProfile(data);
-      })
-      .catch(error => {
-        if (active) setProfileMessage(error.message || 'Could not load your profile.');
-      })
-      .finally(() => {
-        if (active) setProfileLoading(false);
-      });
-    return () => { active = false; };
-  }, []);
-
   useEffect(() => {
     let active = true;
     fetchFirebaseSession()
@@ -2066,66 +2101,6 @@ function SettingsPage() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [visibleSettingsSections]);
-
-  async function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!profile) return;
-
-    setProfileSaving(true);
-    setProfileMessage('');
-    const payload: {
-      displayName: string;
-      username?: string;
-      avatarPng: string | null;
-    } = {
-      displayName: profile.displayName.trim(),
-      avatarPng: profile.avatarPng,
-    };
-    if (profile.username.trim()) payload.username = profile.username.trim();
-
-    try {
-      const response = await fetch('/api/auth/profile', {
-        method: 'PATCH',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not save your profile.');
-      setProfile(data.profile);
-      setProfileMessage('Profile saved successfully.');
-      flash('Profile saved.');
-    } catch (error) {
-      setProfileMessage(error instanceof Error ? error.message : 'Could not save your profile.');
-    } finally {
-      setProfileSaving(false);
-    }
-  }
-
-  function chooseProfilePicture(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (file.type !== 'image/png') {
-      setProfileMessage('Please choose a PNG image.');
-      return;
-    }
-    if (file.size > 1024 * 1024) {
-      setProfileMessage('The PNG must be no larger than 1 MB.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string' && reader.result.startsWith('data:image/png;base64,')) {
-        setProfile(current => current ? { ...current, avatarPng: reader.result as string } : current);
-        setProfileMessage('Picture ready. Save your profile to keep the change.');
-      } else {
-        setProfileMessage('Could not read that PNG. Please try another image.');
-      }
-    };
-    reader.onerror = () => setProfileMessage('Could not read that image. Please try again.');
-    reader.readAsDataURL(file);
-  }
 
   useEffect(() => {
     const sizes: Record<string, string> = { small: '11px', medium: '12px', large: '14px' };
@@ -2260,74 +2235,24 @@ function SettingsPage() {
               <div className="settings-card-head">
                 <div>
                   <h2 id="settings-profile-heading"><User aria-hidden="true" /> Your profile</h2>
-                  <p>Profile editing depends on the legacy account backend and is temporarily unavailable.</p>
+                  <p>Manage the display name on your verified Firebase profile. Custom username and avatar editing are not available.</p>
                 </div>
               </div>
-              {profileLoading ? (
-                <div className="settings-body"><p className="profile-status">Loading your profile…</p></div>
-              ) : profile ? (
-                <form className="profile-editor-body" onSubmit={saveProfile}>
-                  <div className="profile-picture-row">
-                    <div className="profile-avatar-preview">
-                      {(profile.avatarPng || profile.googlePicture)
-                        ? <img src={profile.avatarPng || profile.googlePicture || ''} alt="Your profile picture" referrerPolicy="no-referrer" />
-                        : <span>{(profile.displayName || profile.username || profile.email || 'M').slice(0, 1).toUpperCase()}</span>}
-                    </div>
-                    <div className="profile-picture-controls">
-                      <strong>Profile picture</strong>
-                      <span>Google picture shown by default when available. Upload a PNG to override it (max 1 MB).</span>
-                      <input className="profile-file-input" type="file" accept="image/png,.png" onChange={chooseProfilePicture} aria-label="Upload PNG profile picture" />
-                      {profile.avatarPng && (
-                        <button type="button" className="button-secondary" onClick={() => {
-                          setProfile(current => current ? { ...current, avatarPng: null } : current);
-                          setProfileMessage('Custom picture removed. Save your profile to use your Google picture or initials.');
-                        }}>Remove picture</button>
-                      )}
-                    </div>
-                  </div>
-                  <label className="profile-field">
-                    <span>Display name</span>
-                    <input className="profile-input" type="text" required minLength={1} maxLength={40}
-                      autoComplete="nickname" value={profile.displayName}
-                      onChange={event => setProfile(current => current ? { ...current, displayName: event.target.value } : current)}
-                      placeholder="Your display name" />
-                  </label>
-                  <label className="profile-field">
-                    <span>Username <small>(optional)</small></span>
-                    <input className="profile-input" type="text" minLength={3} maxLength={20}
-                      pattern="[A-Za-z0-9_]{3,20}" title="Use 3–20 letters, numbers, or underscores."
-                      autoComplete="username" value={profile.username}
-                      onChange={event => setProfile(current => current ? { ...current, username: event.target.value } : current)}
-                      placeholder="e.g. MetaBuilder_1" />
-                    <small>3–20 characters: letters, numbers, and underscores.</small>
-                  </label>
-                  <label className="profile-field">
-                    <span>Account email</span>
-                    <input className="profile-input" type="email" value={profile.email} readOnly />
-                  </label>
-                  {profileMessage && <p className="profile-status" role="status">{profileMessage}</p>}
-                  <div className="profile-save-row">
-                    <button className="button-primary" type="submit" disabled={profileSaving}>
-                      {profileSaving ? 'Saving…' : 'Save profile'}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div className="settings-body">
-                  <p className="profile-status" role="status">{profileMessage || 'Profile editing is temporarily unavailable while the legacy profile backend is offline.'}</p>
-                  <div className="settings-inline-actions">
-                    <Link href="/sign-in" className="button-secondary">Go to sign in</Link>
-                  </div>
-                  <p className="settings-note">If you signed in with Discord, profile editing through Discord is not connected yet.</p>
+              <div className="settings-body">
+                <FirebaseDisplayName />
+                <p className="profile-status" role="status">Legacy profile editing is currently unavailable. Custom usernames and uploaded profile pictures cannot be edited here.</p>
+                <div className="settings-inline-actions">
+                  <Link href="/account" className="button-secondary">View account details</Link>
                 </div>
-              )}
+                <p className="settings-note">Learning progress and projects remain in this browser, separated by your signed-in account.</p>
+              </div>
             </section>
 
             <section className="settings-card" hidden={!visibleSettingsSectionIds.has('plan')} id="plan" aria-labelledby="settings-plan-heading">
               <div className="settings-card-head">
                 <div>
                   <h2 id="settings-plan-heading"><CreditCard aria-hidden="true" /> Plan &amp; billing</h2>
-                  <p>See what you are on, how much AI allowance is left, and where to change it.</p>
+                  <p>View plan information and billing availability.</p>
                 </div>
               </div>
               <div className="settings-body">
@@ -2364,7 +2289,7 @@ function SettingsPage() {
                 <div className="settings-row">
                   <div>
                     <strong>Billing &amp; invoices</strong>
-                    <span>Open Stripe to update a card, change plan, or download receipts.</span>
+                    <span>Online billing and plan changes are currently unavailable. Contact support for billing concerns.</span>
                   </div>
                   <a className="button-secondary" href="mailto:metasupport43@gmail.com?subject=Meta%20billing%20request">Request billing help</a>
                 </div>
@@ -2617,18 +2542,18 @@ function PricingTeaser() {
         <div>
           <p className="section-kicker">Plans &amp; pricing</p>
           <h2 id="pricing-teaser-heading">Learning is free. AI help scales with you.</h2>
-          <p className="section-sub">Every lesson, quiz, and build track stays open on the free plan. Upgrade only when you want more AI credits and more active projects.</p>
+          <p className="section-sub">Every lesson, quiz, and build track is free. Paid plans are a preview only; checkout is not available.</p>
         </div>
         <Link href="/pricing" className="text-link" data-testid="link-open-pricing">Compare all plans <ArrowRight aria-hidden="true" /></Link>
       </div>
       <div className="teaser-grid">
         {aiPlans.map((plan) => (
           <Link href="/pricing" key={plan.id} className={`teaser-card${plan.featured ? ' featured' : ''}`} data-testid={`teaser-plan-${plan.id}`}>
-            {plan.featured && <span className="teaser-flag">Most popular</span>}
+            {plan.featured && <span className="teaser-flag">Planned tier</span>}
             <strong>{plan.name}</strong>
             <span className="teaser-price">{plan.price}<small>{plan.cadence}</small></span>
-            <span className="teaser-desc">{plan.description}</span>
-            <span className="teaser-meta"><Zap aria-hidden="true" /> {plan.aiCredits.toLocaleString()} AI credits / month</span>
+            <span className="teaser-desc">{plan.id === 'free' ? 'Free learning is available now.' : 'Planned tier · checkout unavailable. ' + plan.description}</span>
+            <span className="teaser-meta"><Zap aria-hidden="true" /> {plan.aiCredits.toLocaleString()} proposed AI credits / month</span>
             <span className="teaser-meta"><FolderKanban aria-hidden="true" /> {plan.projects < 0 ? 'Unlimited projects' : `${plan.projects} active projects`}</span>
           </Link>
         ))}
@@ -2649,11 +2574,11 @@ const PLAN_MATRIX: { label: string; free: string | boolean; builder: string | bo
 ];
 
 const PLAN_FAQ: { q: string; a: string }[] = [
-  { q: 'Do I have to pay to learn?', a: 'No. Every foundation lesson, quiz, and Lesson Play build track is free forever. Paid plans only add AI credits and more active projects — the teaching itself is never behind a paywall.' },
-  { q: 'What exactly is an AI credit?', a: 'Roughly one AI request inside a project: asking the project agent to write, explain, or fix code. Credits are shared across your whole account, while each project keeps its own conversation context.' },
-  { q: 'What happens when I run out of credits?', a: 'Nothing is lost. Your projects, files, and progress stay exactly where they are. AI requests simply pause until your credits refresh at the start of the next month, or until you move to a larger plan.' },
-  { q: 'Can I cancel any time?', a: 'Yes. Cancel from Settings → Plan & billing and you keep full access until the end of the period you already paid for. There is no cancellation fee and no lock-in.' },
-  { q: 'Is there an annual option?', a: 'Annual billing is being finalised. Monthly checkout is available right now, and the annual price is shown above so you can see the saving before you decide.' },
+  { q: 'Do I have to pay to learn?', a: 'No. Every course lesson, quiz, final challenge, and Lesson Play build track is free. Paid plans are a preview, not required for learning.' },
+  { q: 'What exactly is an AI credit?', a: 'A planned allowance for AI requests inside projects, such as asking for explanations or code changes. Current credit balances cannot be verified while billing is unavailable.' },
+  { q: 'What happens to my project work?', a: 'Your learning progress and projects are saved in this browser, separated by signed-in account. Export your work before clearing browser data or moving to another device.' },
+  { q: 'Can I purchase or manage a paid plan now?', a: 'No. Monthly and annual checkout are not live, and no payment details are needed to use free learning. Contact Meta Support for any existing billing concerns.' },
+  { q: 'Is there an annual option?', a: 'The annual toggle shows proposed annual prices for comparison. Neither annual nor monthly paid checkout is currently available.' },
 ];
 
 function matrixCell(value: string | boolean) {
@@ -2672,17 +2597,18 @@ function PricingPage() {
       <main className="workspace-page pricing-page">
         <section className="pricing-hero" aria-labelledby="pricing-heading">
           <p className="section-kicker">Plans &amp; pricing</p>
-          <h1 id="pricing-heading">Pay for AI usage.<br /><em>Never for learning.</em></h1>
-          <p className="pricing-lede">Every lesson, quiz, and build track is free forever. Paid plans only add AI credits and more active projects — and you can cancel any time.</p>
-          <div className="billing-toggle" role="group" aria-label="Billing period">
-            <button type="button" className={annual ? '' : 'is-active'} aria-pressed={!annual} onClick={() => setAnnual(false)} data-testid="toggle-monthly">Monthly</button>
+          <h1 id="pricing-heading">Free to learn.<br /><em>More plans in preview.</em></h1>
+          <p className="pricing-lede">Every lesson, quiz, and build track is free. Builder and Pro prices shown below are proposed plans, not active subscriptions.</p>
+          <p className="pricing-note pricing-availability" role="status"><strong>Paid checkout is not available.</strong> Both monthly and annual billing are in preparation. There is no live charging or checkout from this page.</p>
+          <div className="billing-toggle" role="group" aria-label="Preview billing period">
+            <button type="button" className={annual ? '' : 'is-active'} aria-pressed={!annual} onClick={() => setAnnual(false)} data-testid="toggle-monthly">Monthly preview</button>
             <button type="button" className={annual ? 'is-active' : ''} aria-pressed={annual} onClick={() => setAnnual(true)} data-testid="toggle-annual">
-              Annual <span className="save-pill">Save ~17%</span>
+              Annual preview <span className="save-pill">~17% lower</span>
             </button>
           </div>
           <ul className="pricing-trust">
             <li><Check aria-hidden="true" /> No card needed for Free</li>
-            <li><Check aria-hidden="true" /> Cancel any time</li>
+            <li><Check aria-hidden="true" /> No live charging</li>
             <li><Check aria-hidden="true" /> Lessons stay free forever</li>
           </ul>
         </section>
@@ -2690,7 +2616,7 @@ function PricingPage() {
         <section className="plan-grid" aria-label="Plan comparison">
           {aiPlans.map((plan) => (
             <article className={`plan-card${plan.featured ? ' featured' : ''}`} key={plan.id} data-testid={`plan-card-${plan.id}`}>
-              {plan.featured && <span className="plan-flag"><Star aria-hidden="true" /> Most popular</span>}
+              {plan.featured && <span className="plan-flag"><Star aria-hidden="true" /> Planned tier</span>}
               <header className="plan-head">
                 <h2>{plan.name}</h2>
                 <p>{plan.bestFor}</p>
@@ -2700,9 +2626,9 @@ function PricingPage() {
                 <span>{plan.id === 'free' ? 'forever' : '/ month'}</span>
               </div>
               {annual && plan.annual ? (
-                <p className="plan-billing">Billed ${plan.annual} once a year — you save {yearlySaving(plan)}%</p>
+                <p className="plan-billing">Proposed ${plan.annual} yearly · {yearlySaving(plan)}% below monthly</p>
               ) : plan.monthly ? (
-                <p className="plan-billing">Billed monthly, cancel any time.</p>
+                <p className="plan-billing">Proposed monthly price · checkout unavailable.</p>
               ) : (
                 <p className="plan-billing">No payment details required.</p>
               )}
@@ -2712,11 +2638,11 @@ function PricingPage() {
                 ))}
               </ul>
               {plan.id === 'free' ? (
-                <Link href="/sign-up" className="plan-cta secondary" data-testid="plan-cta-free">Start free</Link>
-              ) : annual ? (
-                <button type="button" className="plan-cta secondary" disabled title="Annual checkout opens soon — monthly billing is available now.">Annual opens soon</button>
+                <Link href="/courses" className="plan-cta secondary" data-testid="plan-cta-free">Start free</Link>
               ) : (
-                <a className="plan-cta primary" href={META_STRIPE_TEST_LINKS[plan.id]} target="_blank" rel="noreferrer" data-testid={`plan-cta-${plan.id}`}>{plan.cta}</a>
+                <button type="button" className="plan-cta secondary" disabled data-testid={`plan-cta-${plan.id}`}>
+                  {annual ? 'Annual checkout unavailable' : 'Monthly checkout unavailable'}
+                </button>
               )}
               <p className="plan-foot">{plan.description}</p>
             </article>
@@ -2726,18 +2652,18 @@ function PricingPage() {
         <section className="pricing-explainer" aria-label="How plans work">
           <article className="explainer-card">
             <Zap aria-hidden="true" />
-            <h3>Credits are account-wide</h3>
-            <p>Your monthly AI allowance is shared across every project you own, so a quiet week leaves more credits for a busy one.</p>
+            <h3>Planned shared AI allowance</h3>
+            <p>Proposed credits would be shared across projects. Billing and current balances are not available today.</p>
           </article>
           <article className="explainer-card">
             <FolderKanban aria-hidden="true" />
             <h3>Context stays per project</h3>
-            <p>Each project keeps its own conversation and files, so the AI always answers with the right code in front of it.</p>
+            <p>Project conversations and files are stored in this browser for your signed-in account; they provide context when AI is available.</p>
           </article>
           <article className="explainer-card">
             <Shield aria-hidden="true" />
-            <h3>Your work is never held hostage</h3>
-            <p>If a plan lapses, your projects and progress stay intact. Nothing is deleted and no lesson is ever locked.</p>
+            <h3>Keep your own work</h3>
+            <p>Learning is free. Export projects and progress before switching browsers or clearing site data.</p>
           </article>
         </section>
 
@@ -2746,7 +2672,7 @@ function PricingPage() {
             <div>
               <p className="section-kicker">Side by side</p>
               <h2 id="compare-heading">Compare every plan.</h2>
-              <p className="section-sub">The full breakdown, with no asterisks.</p>
+              <p className="section-sub">Compare proposed AI allowances and project capacity. Only free learning is available now.</p>
             </div>
           </div>
           <div className="compare-scroll">
@@ -2770,7 +2696,7 @@ function PricingPage() {
                   </tr>
                 ))}
                 <tr>
-                  <th scope="row">Monthly price</th>
+                  <th scope="row">Proposed monthly price</th>
                   <td>$0</td>
                   <td className="is-featured">$4.99</td>
                   <td>$9.99</td>
@@ -2797,7 +2723,7 @@ function PricingPage() {
           </div>
         </section>
 
-        <p className="pricing-note">AI credits are account-wide, while each project keeps its own AI context. Stripe checkout is connected in test mode right now; live charging will be enabled only after the live Stripe account is connected and verified.</p>
+        <p className="pricing-note">AI credits and paid project limits are planned comparisons. Live billing is unavailable; no real payment will be collected from this page.</p>
       </main>
     </AppShell>
   );
@@ -2938,9 +2864,8 @@ function LoginPage() {
                 <Typewriter />
               </span>
             </span>
-            <span aria-hidden="true">.</span>
           </h1>
-          <p>Sign in to pick up where you left off, keep your projects close, and continue learning with Meta.</p>
+          <p>Sign in to keep learning and building on this browser. Projects and lesson progress are kept separately for each signed-in account here.</p>
           <div className="login-intro-note"><Code2 aria-hidden="true" /><span>Project-based learning, built around you.</span></div>
         </div>
         <section className="login-card" aria-labelledby="login-title">
@@ -2976,11 +2901,12 @@ function LoginPage() {
             {discordReady ? <a className="login-provider login-discord" href={discordHref}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.7 5.2a18.2 18.2 0 0 0-4.5-1.4l-.6 1.2a16.6 16.6 0 0 0-5.2 0l-.6-1.2a18.2 18.2 0 0 0-4.5 1.4C1.5 9.4.7 13.5 1.1 17.5a18.3 18.3 0 0 0 5.5 2.8l1.2-2a11.8 11.8 0 0 1-1.9-.9l.5-.4c3.7 1.7 7.8 1.7 11.5 0l.5.4a11.8 11.8 0 0 1-1.9.9l1.2 2a18.3 18.3 0 0 0 5.5-2.8c.5-4.6-.8-8.7-3.5-12.3ZM8.8 14.9c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.4 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg>
               <span>Continue with Discord</span><ArrowRight aria-hidden="true" />
-            </a> : <button type="button" className="login-provider login-discord" disabled title="Discord sign-in is not configured"><span>Discord sign-in unavailable</span></button>}
+            </a> : null}
             <button type="button" className="login-provider login-google" onClick={handleGoogle} disabled={busy || !firebaseReady}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.8 3-4.3 3-7.3Z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.5l-3.2-2.5c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.4 13.8a6 6 0 0 1 0-3.7V7.5H3.1a10 10 0 0 0 0 8.9l3.3-2.6Z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.7 9.7 0 0 0 12 2a10 10 0 0 0-8.9 5.5l3.3 2.6C7.2 7.8 9.4 6 12 6Z"/></svg>
               <span>Continue with Google</span><ArrowRight aria-hidden="true" />
             </button>
+            {authOptions && !discordReady && <p className="login-legal">Discord sign-in is not currently available.</p>}
           </>
           {message && <p className="login-status" data-status={messageType} role="status">{message}</p>}
           <p className="login-legal">By continuing, you agree to Meta's <Link href="/privacy">Privacy Policy</Link>.</p>
@@ -3014,6 +2940,7 @@ function AccountSettingsPage() {
   const [discordUser, setDiscordUser] = useState<DiscordUser | null>(null);
   const [emailUser, setEmailUser] = useState<FirebaseUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [authMessage, setAuthMessage] = useState('');
   const [importStatus, setImportStatus] = useState('');
   useEffect(() => {
@@ -3036,10 +2963,13 @@ function AccountSettingsPage() {
       if (active) {
         setDiscordUser(nextDiscordUser);
         setEmailUser(nextEmailUser);
+        setSessionUnavailable(!nextDiscordUser && !nextEmailUser && (
+          emailResult.status === 'rejected' || emailResult.value.status >= 500
+        ));
         setAuthLoading(false);
       }
     }
-    checkSessions().catch(() => { if (active) setAuthLoading(false); });
+    checkSessions().catch(() => { if (active) { setSessionUnavailable(true); setAuthLoading(false); } });
     const params = new URLSearchParams(window.location.search);
     if (params.get('discord') === 'connected') setAuthMessage('Discord sign-in successful.');
     if (params.get('discord') === 'cancelled') setAuthMessage('Discord sign-in was cancelled.');
@@ -3113,7 +3043,7 @@ function AccountSettingsPage() {
         }
       }
       localStorage.setItem(projectTargetKey, JSON.stringify(mergedProjects));
-      setImportStatus(`Copied ${completedLessonIds.length} completed lessons and ${mergedProjects.length} projects into this account. Your original browser data was kept unchanged.`);
+      setImportStatus(`Copied ${completedLessonIds.length} completed lessons and ${mergedProjects.length} projects into this account’s storage in this browser. Your original browser data was kept unchanged.`);
       window.setTimeout(() => window.location.reload(), 900);
     } catch {
       setImportStatus('Could not copy the browser data. Check available device storage and try again.');
@@ -3142,8 +3072,16 @@ function AccountSettingsPage() {
                   <p>{emailUser?.displayName && <>Welcome, {emailUser.displayName}. </>}Signed in as {emailUser?.email}{emailUser?.verified ? ' · Email verified' : ' · Email not verified'}.</p>
                 </div>
               )}
-              <button type="button" className="button-secondary" onClick={signOut}>Sign out</button>
+              <div className="account-setting-links">
+                {emailUser && <Link className="button-secondary" href="/settings#profile">Edit display name</Link>}
+                <button type="button" className="button-secondary" onClick={signOut}>Sign out</button>
+              </div>
               {emailUser && discordUser && <p>Discord is connected separately as @{discordUser.username}. Your active learning account is the email/Google account.</p>}
+            </div>
+          ) : sessionUnavailable ? (
+            <div className="account-setting-block">
+              <h2>Account status unavailable</h2>
+              <p role="status">The account service could not verify your current session. Your browser data has not changed. Try again later.</p>
             </div>
           ) : (
             <div className="account-setting-block">
@@ -3151,7 +3089,6 @@ function AccountSettingsPage() {
               <p>Sign in using an available verified account method.</p>
               <div className="account-setting-links">
                 <Link className="button-secondary" href="/sign-in">Continue to sign in</Link>
-                <Link className="button-secondary" href="/sign-in">See available sign-in methods</Link>
               </div>
             </div>
           )}
@@ -3162,7 +3099,7 @@ function AccountSettingsPage() {
           </section>
           <div className="account-setting-block">
             <h2>Your learning data</h2>
-            <p>Projects and lesson progress are kept in separate browser storage for each signed-in Meta account. Your old browser data remains untouched until you choose to copy it.</p>
+            <p>Projects and lesson progress are kept in separate browser storage for each signed-in Meta account, not synced across devices. Your old browser data remains untouched until you choose to copy it.</p>
             {(discordUser || emailUser) && currentAccountScope() !== 'guest' && (
               <div className="account-data-import">
                 <p>Have projects or completed lessons from before account separation? Copy them into the account you are signed into now. This merges data without deleting the original browser copy.</p>
@@ -3215,7 +3152,7 @@ function PrivacyPage() {
 
         <h2>1. Information we collect</h2>
         <ul>
-          <li><strong>Account information.</strong> Email registration and sign-in use Google Firebase Authentication. Firebase processes your email address, password credentials, account creation and email-verification status. Meta receives verified account identity and available profile details, not your plaintext password. Previously stored profiles and account data from the legacy backend are not migrated automatically.</li>
+          <li><strong>Account information.</strong> Email registration and sign-in use Google Firebase Authentication. Firebase processes your email address, password credentials, account creation and email-verification status. Meta receives verified account identity and available profile details, not your plaintext password. You may edit the display name of your verified Firebase profile in Settings. Legacy usernames, uploaded profile pictures, and other previously stored account data are not migrated automatically or editable through the current site.</li>
           <li><strong>Google sign-in.</strong> If you choose Google sign-in, Google provides account details needed for sign-in, such as a Google account identifier, email address, verification status, display/profile information, and profile picture where available. Meta does not receive your Google password.</li>
           <li><strong>Discord sign-in.</strong> If you choose Discord sign-in, Meta receives the Discord identity information permitted by the sign-in flow, including your Discord user ID, username, display name, and avatar information where available. The current Discord flow requests identity access, not access to your Discord messages.</li>
           <li><strong>Learning and project data.</strong> The browser can store selected coding language, theme, lesson and quiz progress, editor preferences, project names and types, project files, and project-agent conversation history. This information is generally saved in browser storage on the device you use, rather than automatically synced to your account across devices.</li>
@@ -3243,7 +3180,7 @@ function PrivacyPage() {
         <h2>5. AI features and third-party services</h2>
         <p>When you ask for AI help, relevant prompts, code, files, and recent conversation context are sent to OpenAI through the configured API so it can produce the requested response. Meta's current AI endpoint does not save those prompts or responses in the Meta account database, but the project content and conversation history may remain in your browser storage. OpenAI processes API requests under its own applicable terms and data-use practices. Please review <a className="policy-link" href="https://platform.openai.com/docs/guides/your-data" target="_blank" rel="noreferrer">OpenAI’s API data guidance</a> and <a className="policy-link" href="https://openai.com/policies/privacy-policy/" target="_blank" rel="noreferrer">OpenAI’s privacy policy</a>.</p>
         <p>The service also relies on service providers for infrastructure and email delivery. Google Firebase Authentication is used for email/password and Google sign-in and for sending verification and password reset messages. Google also hosts fonts. Discord is used when you choose Discord sign-in. These providers may receive information needed to deliver their service and are governed by their own policies: <a className="policy-link" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a> and <a className="policy-link" href="https://discord.com/privacy/policy/" target="_blank" rel="noreferrer">Discord Privacy Policy</a>.</p>
-        <p>The Builder and Pro checkout links currently point to Stripe's test environment and are not configured for real purchases. Do not enter real payment card details through those test links. If you follow a checkout link, Stripe controls the information it collects on its own pages; see <a className="policy-link" href="https://stripe.com/privacy" target="_blank" rel="noreferrer">Stripe's privacy policy</a>. This notice should be updated before live payments are enabled.</p>
+        <p>Paid Builder and Pro checkout is not available and this site does not link to live or test payment pages. Do not enter payment details for those plans. If payment features are introduced, this notice will be updated; see <a className="policy-link" href="https://stripe.com/privacy" target="_blank" rel="noreferrer">Stripe's privacy policy</a> for information about the provider.</p>
 
         <h2>6. When information may be shared</h2>
         <p>Information may be handled by providers described above when needed to operate a feature you request, by support or infrastructure providers that help run Meta, or where disclosure is required to comply with law, respond to a valid legal request, protect the safety or security of users or the service, investigate misuse, or protect legal rights. We do not intentionally sell personal information.</p>
@@ -3660,7 +3597,9 @@ function AdminPublishingPage() {
     fetch('/api/auth/admin/content', { credentials: 'same-origin' })
       .then(async response => {
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Could not verify administrator access.');
+        if (response.status === 503 || response.status === 404) throw new Error('Content publishing is unavailable because its legacy backend was retired. No content has changed.');
+        if (response.status === 401 || response.status === 403) throw new Error('Administrator access could not be verified for this service.');
+        if (!response.ok) throw new Error('Content publishing is temporarily unavailable. No content has changed.');
         if (!active) return;
         setAllowed(true);
         setItems(Array.isArray(data.items) ? data.items : []);
@@ -3706,9 +3645,10 @@ function AdminPublishingPage() {
         <div className="admin-publishing-heading">
           <p className="section-kicker">Meta administration</p>
           <h1>Content publishing</h1>
-          <p>Create drafts, preview your writing, and publish announcements or learning resources without editing source code.</p>
+          <p>The content publishing service manages announcements and learning resources when available.</p>
         </div>
-        <section className="admin-publishing-guide" aria-label="How to publish content">
+        {!allowed && <p className="admin-publishing-status" role="status">{adminStatus}</p>}
+        {allowed && <section className="admin-publishing-guide" aria-label="How to publish content">
           <h2>How to publish</h2>
           <ol>
             <li>Choose <strong>New draft</strong> in the Content library.</li>
@@ -3717,8 +3657,8 @@ function AdminPublishingPage() {
             <li>Select <strong>Save draft</strong> to keep it private, or <strong>Publish content</strong> to show it in the Updates &amp; new learning section on the home page.</li>
           </ol>
           <p>Publishing here adds a home-page update; it does not create or edit a lesson inside the structured lesson tracks.</p>
-        </section>
-        <p className="admin-publishing-status" role="status">{adminStatus}</p>
+        </section>}
+        {allowed && <p className="admin-publishing-status" role="status">{adminStatus}</p>}
         {allowed && (
           <div className="admin-publishing-layout">
             <aside className="admin-content-list">
@@ -3755,10 +3695,8 @@ function BotControlPage() {
   const [embedDescription, setEmbedDescription] = useState('');
   const [embedColor, setEmbedColor] = useState('#5865F2');
   const [sendingMessage, setSendingMessage] = useState(false);
-  const [discordReady, setDiscordReady] = useState(false);
-  const [discordChecked, setDiscordChecked] = useState(false);
-  const [status, setStatus] = useState('Checking Discord connection…');
-  const [allowed, setAllowed] = useState(false);
+  const [accessState, setAccessState] = useState<'checking' | 'denied' | 'unavailable' | 'ready'>('checking');
+  const [status, setStatus] = useState('Checking bot management availability…');
   const [owner, setOwner] = useState('');
   const [servers, setServers] = useState<Array<{id:string;name:string;icon:string|null;owner:boolean;botPresent:boolean}>>([]);
   const [guildId, setGuildId] = useState('');
@@ -3815,29 +3753,34 @@ function BotControlPage() {
   const panelSectionEnabled = (name: string) => name === 'setup' || templatePanel.sections.includes(name);
   useEffect(() => {
     let active = true;
-    setStatus('Checking Meta owner account…');
+    setAccessState('checking');
+    setStatus('Checking bot management availability…');
     fetch('/api/auth/admin/bot-control', { credentials: 'same-origin', cache: 'no-store' })
       .then(async ownerResponse => {
         const ownerData = await ownerResponse.json().catch(() => ({}));
         if (!active) return;
-        setDiscordChecked(true);
-        // This endpoint checks the actual Meta email session and owner allowlist.
-        // Do not use the general sign-in endpoint for administrator authorization.
-        if (ownerResponse.status === 401) {
-          setDiscordReady(false);
-          setStatus('Sign in with the authorized Meta owner email to manage bot settings.');
+        // Only the server's owner authorization endpoint can grant access.
+        // A retired/unreachable backend is not an authentication failure.
+        if (ownerResponse.status === 503 || ownerResponse.status === 404) {
+          setAccessState('unavailable');
+          setStatus('Bot management is unavailable because its legacy backend was retired. Sign-in alone will not restore it; no settings have changed.');
+          return;
+        }
+        if (ownerResponse.status === 401 || ownerResponse.status === 403) {
+          setAccessState('denied');
+          setStatus('This service could not verify the required owner authorization. A normal website sign-in does not grant bot management access.');
           return;
         }
         if (!ownerResponse.ok) {
-          setDiscordReady(true);
-          throw new Error(ownerData.error || 'This account is not authorized to manage Meta bot settings.');
+          setAccessState('unavailable');
+          setStatus('Bot management is temporarily unavailable. No settings have changed.');
+          return;
         }
-        setDiscordReady(true);
         setOwner(String(ownerData.owner || 'Meta owner'));
         setCommands(Array.isArray(ownerData.commands) ? ownerData.commands : []);
         // Owner authorization is sufficient for global settings. A temporary
         // Discord presence lookup failure must not hide or disable the editor.
-        setAllowed(true);
+        setAccessState('ready');
         try {
           const serverResponse = await fetch('/api/auth/admin/bot-control/servers', { credentials: 'same-origin', cache: 'no-store' });
           const serverData = await serverResponse.json().catch(() => ({}));
@@ -3860,7 +3803,12 @@ function BotControlPage() {
           setStatus('Owner verified. The global settings editor is still available. Server status: ' + detail);
         }
       })
-      .catch(error => { if (active) setStatus(error instanceof Error ? error.message : 'Could not check Meta owner access.'); });
+      .catch(() => {
+        if (active) {
+          setAccessState('unavailable');
+          setStatus('Bot management is temporarily unavailable. No settings have changed.');
+        }
+      });
     return () => { active = false; };
   }, []);
   const loadSettings = async () => {
@@ -4115,22 +4063,22 @@ function BotControlPage() {
           <p>{templatePanel.description} Settings apply to the configured Meta home server. Bot tokens and secrets are never displayed.</p>
         </div>
         <p className="admin-publishing-status" role="status">{status}</p>
-        {discordChecked && !discordReady && <section className="admin-publishing-guide">
-          <h2>Sign in to manage Meta bot</h2>
-          <p>Discord sign-in is not needed. Sign in to the website using the authorized Meta owner email account.</p>
-          <a className="button-primary" href="/sign-in?next=%2Fbot-control">Sign in to Meta Code</a>
+        {accessState === 'unavailable' && <section className="admin-publishing-guide">
+          <h2>Management service unavailable</h2>
+          <p>Bot controls are disabled until the management backend is available. Your Meta sign-in, learning, and project data are separate.</p>
+          <Link className="button-secondary" href="/courses">Continue learning</Link>
         </section>}
-        {discordReady && !allowed && discordChecked && <section className="admin-publishing-guide">
-          <h2>Owner access required</h2>
-          <p>{status}</p>
-          <a className="button-primary" href="/sign-in?next=%2Fbot-control">Switch Meta account</a>
+        {accessState === 'denied' && <section className="admin-publishing-guide">
+          <h2>Verified owner access required</h2>
+          <p>Bot settings only appear after the owner-management service verifies authorization. Contact the Meta owner if you need help obtaining access.</p>
+          <Link className="button-secondary" href="/account">View account details</Link>
         </section>}
-        {allowed && discordReady && <section className="admin-publishing-guide">
+        {accessState === 'ready' && <section className="admin-publishing-guide">
           <h2>Meta owner access</h2>
           <p>Authorized account: <strong>{owner}</strong></p>
           <p>Discord OAuth is not required to edit global bot settings.</p>
         </section>}
-        {allowed && discordReady && <>
+        {accessState === 'ready' && <>
           <section className="admin-publishing-guide">
             <h2>Owner session</h2>
             <p>Authorized account: <strong>{owner}</strong></p>
@@ -4449,7 +4397,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
     return () => { active = false; window.removeEventListener(FIREBASE_AUTH_EVENT, onIdentityChange); window.clearInterval(timer); };
   }, []);
 
-  if (status === 'checking') return <main className="page-container"><p>Checking sign-in…</p></main>;
+  if (status === 'checking') return <RouteLoading label="Checking sign-in…" />;
   if (status === 'signed-out') {
     const next = window.location.pathname + window.location.search;
     return <Redirect to={`/sign-in?next=${encodeURIComponent(next)}`} />;
@@ -4460,8 +4408,13 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 function UserPortal() {
   return <HomePage />;
 }
-function RouteLoading() {
-  return <div className="route-loading" role="status" aria-live="polite">Loading Meta Code…</div>;
+function RouteLoading({ label = 'Loading Meta Code…' }: { label?: string }) {
+  return (
+    <div className="route-loading" role="status" aria-live="polite">
+      <img className="route-loading-mark" src="/meta-logo.svg" alt="" />
+      <p className="route-loading-copy">{label}</p>
+    </div>
+  );
 }
 
 function CourseCatalogRoute() {
@@ -4496,7 +4449,7 @@ function MainRoutes() {
     <Switch>
       <Route path="/" component={HomePage} />
       <Route path="/admin" component={AdminPublishingPage} />
-      <Route path="/ai" component={() => <ProtectedRoute><MetaAIPage /></ProtectedRoute>} />
+      <Route path="/ai" component={() => <ProtectedRoute><AppShell><MetaAIPage /></AppShell></ProtectedRoute>} />
       <Route path="/bot-control" component={BotControlPage} />
       <Route path="/user-portal" component={() => <ProtectedRoute><UserPortal /></ProtectedRoute>} />
       <Route path="/courses" component={CourseCatalogRoute} />

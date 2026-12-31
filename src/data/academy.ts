@@ -44,6 +44,12 @@ export const languages: Language[] = [
   { id: 'ruby', name: 'Ruby', category: 'General', level: 'Beginner friendly', description: 'An expressive language designed to make code feel natural to read.', sampleCode: 'puts "Hello"' },
 ];
 
+// Keep compact language labels identical in the home library and course catalog.
+export const languageMonograms: Readonly<Record<string, string>> = {
+  python: 'Py', javascript: 'JS', typescript: 'TS', 'html-css': 'HTML', java: 'Java',
+  c: 'C', cpp: 'C++', csharp: 'C#', go: 'Go', rust: 'Rust', sql: 'SQL', ruby: 'Ruby',
+};
+
 const output = {
   python: 'print("Hello, world!")',
   javascript: 'console.log("Hello, world!");',

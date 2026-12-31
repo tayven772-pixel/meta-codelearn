@@ -44,3 +44,18 @@
   .global-search-footer { font-size: 9px; }
 }
 @media (prefers-reduced-motion: reduce) { .global-search-backdrop { backdrop-filter: none; } }
+
+/* Search dialog is viewport-sized and the active result is keyboard-visible. */
+.global-search-backdrop { overscroll-behavior:contain; }
+.global-search-dialog { min-width:0;max-height:calc(100dvh - 32px);display:flex;flex-direction:column; }
+.global-search-input-row { flex:0 0 auto; }
+.global-search-input-row input { font-size:16px;box-shadow:none;border:0;outline:none; }
+.global-search-results { min-height:0;overscroll-behavior:contain; }
+.global-search-result:focus-visible { border-color:var(--brand-ink);background:var(--brand-soft); }
+.global-search-result-icon { background:var(--brand-soft);color:var(--brand-ink); }
+.global-search-footer { flex-wrap:wrap; }
+@media(max-width:700px) {
+  .global-search-backdrop { padding:12px 10px max(12px, env(safe-area-inset-bottom)); }
+  .global-search-dialog { max-height:calc(100dvh - 24px); }
+  .global-search-results { max-height:70dvh; }
+}

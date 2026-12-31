@@ -5,6 +5,7 @@ import {
   signInWithEmailAndPassword, signInWithPopup, signOut, type Auth, type User,
 } from 'firebase/auth';
 import { firebaseUser } from './auth-session';
+import { editableFirebaseProfile, saveVerifiedDisplayName } from './lib/firebase-profile';
 
 const webConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -132,6 +133,22 @@ export async function fetchFirebaseSession(): Promise<Response> {
     }
   }
   return fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers });
+}
+
+async function readServerFirebaseIdentity() {
+  const response = await fetchFirebaseSession();
+  if (!response.ok) return null;
+  return firebaseUser(await response.json().catch(() => null));
+}
+
+export async function getEditableFirebaseProfile() {
+  if (!firebaseWebConfigured()) return null;
+  return editableFirebaseProfile(authClient(), readServerFirebaseIdentity);
+}
+
+export async function updateFirebaseDisplayName(expectedUid: string, displayName: string) {
+  if (!firebaseWebConfigured()) throw new AuthFlowError('Profile editing is unavailable.');
+  return saveVerifiedDisplayName(authClient(), readServerFirebaseIdentity, expectedUid, displayName);
 }
 
 export async function clearFirebaseClient() {

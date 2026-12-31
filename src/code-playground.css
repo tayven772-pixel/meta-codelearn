@@ -173,3 +173,15 @@
   .momentum-xp-card > strong { font-size: 27px; }
 }
 @media (prefers-reduced-motion: reduce) { .momentum-progress-track > span { transition: none; } }
+
+/* Shared glass palette; playground code stays a distinct, readable surface. */
+.playground-primary,.playground-run { background:var(--glass-action);color:#fff;border-color:transparent; }
+.playground-primary:hover,.playground-run:hover { background:var(--glass-action-hover);color:#fff; }
+.playground-heading h1 em,.playground-kicker { color:var(--brand-ink); }
+.playground-code-input { background:#172338;color:#ecf3fe; }
+.momentum-intro h2,.momentum-xp-card > strong { font-family:var(--app-font-sans); }
+.momentum-intro h2 em { font-style:normal; }
+.momentum-stat-icon,.momentum-badge-icon { color:var(--brand-ink);background:var(--brand-soft); }
+.momentum-playground-link { background:var(--glass-note);color:var(--glass-text);border-color:var(--glass-border); }
+.momentum-playground-link small { color:var(--glass-muted); }
+.momentum-progress-track > span { background:#347fdc; }
