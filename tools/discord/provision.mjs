@@ -1,0 +1,201 @@
+import { pathToFileURL } from 'node:url';
+
+export const APPLICATION_ID = '1587996832737263752';
+export const GUILD_NAME = 'Meta Code';
+const P = bit => 1n << BigInt(bit);
+const VIEW = P(10), SEND = P(11), HISTORY = P(16);
+const ADMIN = P(3), MANAGE_CHANNELS = P(4), MANAGE_ROLES = P(28);
+const THREADS = P(35) | P(36) | P(38), MENTIONS = P(17);
+// Fixed bootstrap permissions intentionally do not expand when the bot receives additional grants.
+const BASE = VIEW | SEND | HISTORY;
+export const REQUIRED_PERMISSIONS = BASE | MANAGE_CHANNELS | MANAGE_ROLES;
+const staffNames = ['Administrator', 'Moderator', 'Support Team'];
+export const roles = [
+  ['Founder', 0xf4c95d, BASE | MANAGE_CHANNELS | MANAGE_ROLES],
+  ['Administrator', 0x8d9dff, BASE | MANAGE_CHANNELS],
+  ['Moderator', 0x70c7a1, BASE],
+  ['Support Team', 0x8ad7e8, BASE], ['Mentor', 0xb8a1f4, BASE],
+  ['Developer', 0xb3d9a1, 0n], ['Community Member', 0xd7dce4, 0n],
+];
+const languages = ['python', 'javascript', 'typescript', 'html-css', 'java', 'c', 'cpp', 'csharp', 'go', 'rust', 'sql', 'ruby'];
+const text = (name, topic, policy = 'public', seed) => ({ name, type: 0, topic, policy, seed });
+const voice = name => ({ name, type: 2, policy: 'public' });
+export const categories = [
+  { name: '📍 GET STARTED', policy: 'public', channels: [
+    text('welcome', 'Start here before joining the conversation.', 'readOnly', 'Welcome to **Meta Code**! Learn the idea, then the code. Read #rules, introduce yourself, pick a language in the learning areas, and share your projects safely.'),
+    text('rules', 'Community rules and safety standards.', 'readOnly', '**Community rules**\n1. Treat everyone with respect. No harassment, hate speech, threats or bullying.\n2. Keep discussions relevant; do not spam, scam, impersonate or distribute malware.\n3. Never share passwords, tokens, private account details, or personal information.\n4. Share code responsibly and give credit to its authors. Do not cheat, exploit, or misrepresent your work.\n5. Help learners patiently; explain ideas instead of just giving answers.\n6. Follow Discord’s terms and moderator directions. Report concerns privately to staff.'),
+    text('announcements', 'Official announcements and site updates.', 'readOnly'),
+    text('official-links', 'Website and repository links from staff.', 'readOnly', 'Official website: https://discord-bot-ms-08f1.vercel.app/\nOfficial source: https://github.com/tayven772-pixel/meta-codelearn\nNever enter account information on unofficial sites.'),
+  ]},
+  { name: '💬 COMMUNITY', policy: 'public', channels: [text('general-chat', 'Talk about coding, learning and the community.'), text('introductions', 'Introduce yourself without sharing private details.'), text('ideas-and-feedback', 'Suggest improvements to Meta Code.'), text('project-showcase', 'Show what you built and give constructive feedback.')] },
+  { name: '💻 LEARN AND BUILD', policy: 'public', channels: [text('learning-resources', 'Useful learning guides; cite original sources.', 'public', 'Start from the appropriate language course, work through its lessons, then try the final playground challenge. Share only non-sensitive snippets when asking for help.'), text('coding-challenges', 'Practice exercises and problem solving.'), text('github-and-projects', 'Version control, open-source collaboration and project questions.')] },
+  { name: '📚 LANGUAGE HELP', policy: 'public', channels: languages.map(name => text(`${name}-help`, `Ask questions and discuss the ${name} course. Include a minimal example and expected behavior.`)) },
+  { name: '🛠️ LANGUAGE PROJECTS', policy: 'public', channels: languages.map(name => text(`${name}-projects`, `Share ${name} projects and seek feedback. Credit contributors and omit secrets.`)) },
+  { name: '🛟 META SUPPORT', policy: 'public', channels: [text('general-help', 'General site or learning help; never share private account details.', 'public', 'Describe the issue without posting passwords, emails, account tokens, payment details or other private information. For sensitive issues, ask staff for a private conversation.'), text('bug-reports', 'Public reproducible bugs, with sensitive data removed.'), text('suggestions', 'Share suggestions for courses and site features.')] },
+  { name: '🔐 STAFF HQ', policy: 'staff', channels: [text('staff-chat', 'Private staff coordination.', 'staff'), text('ticket-logs', 'Private support follow-up records; avoid unnecessary private data.', 'staff'), text('moderation-logs', 'Private moderation records.', 'moderators'), text('staff-applications', 'Private staff application discussion.', 'moderators')] },
+  { name: '🔊 VOICE LOUNGE', policy: 'public', channels: [voice('Community Lounge'), voice('Coding Together')] },
+];
+const snowflake = val => typeof val === 'string' && /^\d{17,20}$/.test(val);
+const bits = val => BigInt(val ?? 0);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+export function makeApi(token, { fetcher = globalThis.fetch, pause = sleep } = {}) {
+  if (typeof token !== 'string' || !token.trim() || /\s/.test(token)) throw new Error('Missing or invalid bot token.');
+  return async (method, path, body) => {
+    if (!/^\/(?:users\/@me(?:\/guilds(?:\?[^ ]*)?)?|oauth2\/applications\/@me|guilds\/\d+(?:\/(?:roles|channels|members\/\d+))?|channels\/\d+\/messages(?:\?[^ ]*)?)$/.test(path)) throw new Error('Unexpected API route.');
+    for (let attempt = 0; attempt < 6; attempt++) {
+      let response;
+      try { response = await fetcher(`https://discord.com/api/v10${path}`, { method, headers: { Authorization: `Bot ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'DiscordBot (https://github.com/tayven772-pixel/meta-codelearn, 1.0.0)' }, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(20000) }); }
+      catch { throw new Error(`Discord request failed (${method}); operation may have partially completed. Re-run dry run.`); }
+      if (response.status === 429) {
+        const retry = await response.json().catch(() => ({}));
+        const seconds = Number(retry.retry_after ?? response.headers.get('retry-after'));
+        if (!Number.isFinite(seconds) || seconds < 0 || seconds > 120 || attempt === 5) throw new Error('Discord rate limit exceeded; retry later.');
+        await pause(Math.max(250, Math.ceil(seconds * 1000) + 100)); continue;
+      }
+      if (!response.ok) throw new Error(`Discord returned HTTP ${response.status} (${method}); stop and review permissions or dry run.`);
+      if (response.status === 204) return null;
+      try { return await response.json(); } catch { throw new Error(`Invalid Discord response (${method}); stop and re-run dry run.`); }
+    }
+  };
+}
+function exactOne(items, predicate, label) {
+  const matches = items.filter(predicate);
+  if (matches.length > 1) throw new Error(`Ambiguous existing ${label}; no changes made.`);
+  return matches[0];
+}
+function overwrite(id, type, allow = 0n, deny = 0n) { return { id, type, allow: String(allow), deny: String(deny) }; }
+function desiredOverwrites(policy, guild, bot, roleMap, readOnlyDeny) {
+  if (policy === 'public') return [];
+  const staff = policy === 'moderators' ? ['Founder', 'Administrator', 'Moderator'] : ['Founder', ...staffNames];
+  if (staff.some(name => !roleMap.get(name))) throw new Error('Existing protected channel requires all intended staff roles; no changes made.');
+  const result = [overwrite(guild, 0, policy === 'readOnly' ? VIEW | HISTORY : 0n, policy === 'readOnly' ? readOnlyDeny : VIEW), overwrite(bot, 1, VIEW | SEND | HISTORY)];
+  for (const name of staff) result.push(overwrite(roleMap.get(name), 0, VIEW | SEND | HISTORY));
+  return result;
+}
+const normalizedOverwrites = rows => JSON.stringify((rows ?? []).map(row => overwrite(row.id, Number(row.type), bits(row.allow), bits(row.deny))).sort((a,b) => a.id.localeCompare(b.id) || a.type-b.type));
+async function guildList(api) {
+  const result = []; let previous;
+  for (let i = 0; i < 100; i++) {
+    const page = await api('GET', `/users/@me/guilds?limit=200${previous ? `&after=${previous}` : ''}`);
+    if (!Array.isArray(page) || page.some(g => !snowflake(g.id))) throw new Error('Unexpected guild list.');
+    result.push(...page);
+    if (page.length < 200) return result;
+    const next = page.at(-1).id;
+    if (next === previous) throw new Error('Guild list pagination failed.'); previous = next;
+  }
+  throw new Error('Guild list pagination limit exceeded.');
+}
+export async function provision(api, { mode, guildId } = {}) {
+  if (!['dry-run','apply'].includes(mode)) throw new Error('Explicit dry-run or apply mode is required.');
+  if (guildId && !snowflake(guildId)) throw new Error('Invalid exact guild ID.');
+  const identity = await api('GET','/users/@me');
+  const app = await api('GET','/oauth2/applications/@me');
+  if (!identity?.bot || identity.id !== APPLICATION_ID || app?.id !== APPLICATION_ID) throw new Error('Token does not belong to the designated Meta Code bot/application.');
+  const guilds = await guildList(api);
+  const target = exactOne(guilds, g => g.name === GUILD_NAME && (!guildId || g.id === guildId), 'Meta Code guild');
+  if (!target) throw new Error('Designated Meta Code guild was not found.');
+  const guild = target.id, prefix = `/guilds/${guild}`;
+  const [detail, existingRoles, channels, member] = await Promise.all([api('GET',prefix), api('GET',`${prefix}/roles`), api('GET',`${prefix}/channels`), api('GET',`${prefix}/members/${identity.id}`)]);
+  if (detail.id !== guild || detail.name !== GUILD_NAME || member.user?.id !== identity.id || !Array.isArray(existingRoles) || !Array.isArray(channels) || !Array.isArray(member.roles)) throw new Error('Guild identity could not be verified.');
+  const ownRoles = existingRoles.filter(r => r.id === guild || member.roles.includes(r.id));
+  const permissions = ownRoles.reduce((all,r) => all | bits(r.permissions), 0n);
+  const highest = Math.max(0,...ownRoles.map(r => r.position));
+  const required = REQUIRED_PERMISSIONS;
+  if (!(permissions & ADMIN) && (permissions & required) !== required) throw new Error('Bot lacks required Manage Roles, Manage Channels, View Channel, Send Messages or Read Message History permissions.');
+  // Discord permits a bot to set only permission bits it currently holds. Deny every
+  // optional write capability that an existing human role could actually exercise;
+  // absent capabilities cannot be exercised and granting the bot more later will
+  // not change the manifest or produce spurious mismatches on reruns.
+  const publicPermissions = existingRoles.filter(r => r.id === guild || !member.roles.includes(r.id) || !r.managed).reduce((all,r) => all | bits(r.permissions), 0n);
+  const readOnlyDeny = SEND | (publicPermissions & (THREADS | MENTIONS));
+  if (!(permissions & ADMIN) && (permissions & readOnlyDeny) !== readOnlyDeny) throw new Error('Bot lacks thread or mention permissions already available to other roles; cannot safely make read-only channels.');
+  if (highest <= 0) throw new Error('Bot role must be above provisioned roles.');
+  const roleMap = new Map(); const actions = []; let previousRole, seenMissing = false;
+  for (const [name,color,perms] of roles) {
+    const existing = exactOne(existingRoles, r => r.name === name, `role ${name}`);
+    if (existing) {
+      if (existing.managed || bits(existing.permissions) !== perms || existing.position >= highest) throw new Error(`Existing role ${name} has different permissions or hierarchy; no changes made.`);
+      if (seenMissing || (previousRole && (previousRole.position < existing.position || (previousRole.position === existing.position && BigInt(previousRole.id) > BigInt(existing.id))))) throw new Error(`Existing role ${name} has an unexpected hierarchy; no changes made.`);
+      roleMap.set(name, existing.id); previousRole = existing;
+    } else {
+      seenMissing = true;
+      if (!(permissions & ADMIN) && (permissions & perms) !== perms) throw new Error(`Bot cannot grant intended permissions for ${name}; no changes made.`);
+      actions.push({ kind: 'role', name, color, perms });
+    }
+  }
+  // Find and validate every existing managed object before any writes. Reject collisions rather than making changes.
+  for (const category of categories) {
+    const other = exactOne(channels, c => c.type === 4 && c.name === category.name, `category ${category.name}`);
+    if (other) {
+      if (normalizedOverwrites(other.permission_overwrites) !== normalizedOverwrites(desiredOverwrites(category.policy,guild,identity.id,roleMap,readOnlyDeny))) throw new Error(`Existing category ${category.name} has different access policy; no changes made.`);
+    } else actions.push({kind:'category',category});
+    for (const channel of category.channels) {
+      const existing = other && exactOne(channels, c => c.parent_id === other.id && c.name === channel.name, `channel ${channel.name}`);
+      if (existing) {
+        if (existing.type !== channel.type || normalizedOverwrites(existing.permission_overwrites) !== normalizedOverwrites(desiredOverwrites(channel.policy,guild,identity.id,roleMap,readOnlyDeny))) throw new Error(`Existing channel ${channel.name} has different access policy/type; no changes made.`);
+        if (channel.seed) actions.push({kind:'seed',channel,id:existing.id});
+      } else actions.push({kind:'channel',category,channel});
+    }
+  }
+  const summary = { guildId: guild, mode, profile: 'bootstrap', createdRoles:0, createdChannels:0, postedMessages:0, plannedRoles:0, plannedChannels:0, plannedMessages:0 };
+  const categoryMap = new Map(channels.filter(c=>c.type===4).map(c=>[c.name,c.id]));
+  const pendingSeeds = [];
+  const channelIds = new Map();
+  for (const category of categories) {
+    const parent = categoryMap.get(category.name);
+    if (parent) for (const channel of category.channels) { const existing=channels.find(c=>c.parent_id===parent&&c.name===channel.name); if(existing)channelIds.set(channel.name,existing.id); }
+  }
+  const seedMarker = channel => `[meta-code:provision:v1:${channel.name}]`;
+  async function seedOnce(channel,id) {
+    const marker = seedMarker(channel); let before;
+    for (let page=0; page<100; page++) {
+      const messages = await api('GET',`/channels/${id}/messages?limit=100${before ? `&before=${before}`:''}`);
+      if (!Array.isArray(messages)) throw new Error('Unexpected message history.');
+      if (messages.some(m=>m.author?.id === identity.id && m.content?.endsWith(marker))) return;
+      if (messages.length < 100) {
+        summary.plannedMessages++;
+        if(mode==='apply') { await api('POST',`/channels/${id}/messages`,{content:`${channel.seed.replace(/#rules\b/g,channelIds.has('rules')?`<#${channelIds.get('rules')}>`:'#rules')}\n\n${marker}`,allowed_mentions:{parse:[],replied_user:false}}); summary.postedMessages++; }
+        return;
+      }
+      const next=messages.at(-1).id; if (!snowflake(next) || next===before) throw new Error('Message history pagination failed.'); before=next;
+    }
+    throw new Error('Could not verify welcome message history; no duplicate posted.');
+  }
+  for (const item of actions) {
+    if (item.kind==='role') {
+      summary.plannedRoles++;
+      if(mode==='apply') {
+        const role=await api('POST',`${prefix}/roles`,{name:item.name,color:item.color,permissions:String(item.perms),hoist:['Founder','Administrator','Moderator','Support Team','Mentor'].includes(item.name),mentionable:false});
+        if(!snowflake(role.id)) throw new Error('Unexpected new role response.');
+        roleMap.set(item.name,role.id); summary.createdRoles++;
+      }
+    } else if(item.kind==='category') {
+      summary.plannedChannels++;
+      if(mode==='apply') {
+        const entry=await api('POST',`${prefix}/channels`,{name:item.category.name,type:4,permission_overwrites:desiredOverwrites(item.category.policy,guild,identity.id,roleMap,readOnlyDeny)});
+        if(!snowflake(entry.id)) throw new Error('Unexpected new category response.');
+        categoryMap.set(item.category.name,entry.id); summary.createdChannels++;
+      }
+    } else if(item.kind==='channel') {
+      summary.plannedChannels++;
+      if(mode==='apply') {
+        const {channel,category}=item;
+        const entry=await api('POST',`${prefix}/channels`,{name:channel.name,type:channel.type,parent_id:categoryMap.get(category.name),...(channel.topic?{topic:channel.topic}:{}),permission_overwrites:desiredOverwrites(channel.policy,guild,identity.id,roleMap,readOnlyDeny)});
+        if(!snowflake(entry.id)) throw new Error('Unexpected new channel response.');
+        summary.createdChannels++;
+        channelIds.set(channel.name,entry.id);
+        if(channel.seed) pendingSeeds.push({channel,id:entry.id});
+      } else if(item.channel.seed) summary.plannedMessages++;
+    } else pendingSeeds.push({channel:item.channel,id:item.id});
+  }
+  for (const seed of pendingSeeds) await seedOnce(seed.channel,seed.id);
+  return summary;
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const [mode, guildId, ...extra] = process.argv.slice(2);
+    if (extra.length || (mode==='apply' && process.env.META_CODE_DISCORD_CONFIRM !== 'PROVISION_META_CODE')) throw new Error('Apply requires explicit PROVISION_META_CODE confirmation.');
+    const result=await provision(makeApi(process.env.META_CODE_DISCORD_BOT_TOKEN),{mode,guildId});
+    console.log(JSON.stringify(result));
+  } catch (error) { console.error(error instanceof Error ? error.message.replaceAll(process.env.META_CODE_DISCORD_BOT_TOKEN || '\0', '[redacted]') : 'Provisioning stopped.'); process.exitCode=1; }
+}
