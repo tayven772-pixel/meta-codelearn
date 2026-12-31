@@ -579,8 +579,8 @@ export const pythonCourse: Course = {
       "concept": "List comprehensions",
       "level": "advanced",
       "minutes": 17,
-      "explanation": "A list comprehension creates a new list by describing an expression and a for clause, optionally followed by an if filter. Filtering selects which input items contribute to the result; the expression computes each selected output.",
-      "example": "prices = [3, 8, 11, 5]\ndoubled = [price * 2 for price in prices if price >= 5]\nprint(doubled)",
+      "explanation": "A list comprehension builds a new list in the form [expression for item in collection if condition]. Read it in this order: visit each item, keep it only if the condition is true, then calculate the expression. The % operator gives the remainder: number % 2 == 0 means even, while number % 2 != 0 means odd. The ** 2 expression squares a number. The worked example filters odd values and squares them, then shows the equivalent regular loop. For your exercise, adapt the filter to keep even numbers.",
+      "example": "values = [3, 8, 11, 5]\n# Keep odd values: % 2 gives the remainder after dividing by 2.\n# ** 2 squares each value that passes the filter.\nodd_squares = [value ** 2 for value in values if value % 2 != 0]\nprint(odd_squares)\n\n# The same result using a regular loop:\nresult = []\nfor value in values:\n    if value % 2 != 0:\n        result.append(value ** 2)\nprint(result)",
       "exercise": {
         "prompt": "Enter a list comprehension that returns the squares of only the even numbers in nums.",
         "starter": "nums = [1, 2, 3, 4, 5, 6]\n# Your expression here",
@@ -591,7 +591,7 @@ export const pythonCourse: Course = {
           "[x * x for x in nums if x % 2 == 0]",
           "[x ** 2 for x in nums if x % 2 == 0]"
         ],
-        "hint": "Include an expression n * n and filter with n % 2 == 0.",
+        "hint": "Start with the pattern [expression for item in collection if condition]. Use nums as your collection, square each item with ** 2, and keep only values whose remainder after dividing by 2 equals zero.",
         "explanation": "The filter keeps 2, 4, and 6, and the expression produces [4, 16, 36]."
       },
       "quiz": [
