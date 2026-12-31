@@ -1,4 +1,4 @@
-import type { Progress } from '../data/academy';
+import type { Progress, LearnerSkillLevel } from '../data/academy';
 import type { Course, CourseExercise, CourseQuizQuestion } from '../data/courses/types';
 
 export const courseLessonKey = (languageId: string, lessonId: string) => `course:${languageId}:lesson:${lessonId}`;
@@ -16,6 +16,19 @@ export function courseSummary(progress: Progress, course: Course) {
   const nextLesson = course.lessons.find(lesson => !lessonIsComplete(progress, course.languageId, lesson.id));
   return { completed, total: course.lessons.length, finalPassed, nextLesson, complete: completed === course.lessons.length && finalPassed };
 }
+// A learner's preference recommends a genuinely different existing course tier.
+export function experienceLevel(progress: Progress): LearnerSkillLevel {
+  return progress.skillLevel === 'intermediate' || progress.skillLevel === 'pro' ? progress.skillLevel : 'beginner';
+}
+export function recommendedCourseLesson(progress: Progress, course: Course) {
+  const tier = { beginner: 0, intermediate: 1, advanced: 2 } as const;
+  const requested = { beginner: 0, intermediate: 1, pro: 2 }[experienceLevel(progress)];
+  const unfinished = course.lessons.filter(lesson => !lessonIsComplete(progress, course.languageId, lesson.id));
+  return unfinished.find(lesson => tier[lesson.level] >= requested) ?? unfinished[0];
+}
+export function requiredCheckpointAnswers(questionCount: number, experience: LearnerSkillLevel) {
+  return experience === 'pro' ? questionCount : Math.ceil(questionCount * 2 / 3);
+}
 export function countCompletedCourseLessons(courses: readonly Course[], progress: Progress) {
   return courses.reduce((sum, course) => sum + courseSummary(progress, course).completed, 0);
 }
@@ -27,9 +40,9 @@ export function checkCourseAnswer(exercise: CourseExercise, answer: string) {
   const normalized = normalizeCourseAnswer(answer);
   return Boolean(normalized) && exercise.acceptedAnswers.some(expected => normalizeCourseAnswer(expected) === normalized);
 }
-export function checkCourseQuiz(questions: readonly CourseQuizQuestion[], answers: Record<number, number>) {
+export function checkCourseQuiz(questions: readonly CourseQuizQuestion[], answers: Record<number, number>, experience: LearnerSkillLevel = 'beginner') {
   const score = questions.reduce((total, question, index) => total + Number(answers[index] === question.answerIndex), 0);
-  const required = Math.ceil(questions.length * 2 / 3);
+  const required = requiredCheckpointAnswers(questions.length, experience);
   const allAnswered = questions.every((question, index) => Number.isInteger(answers[index]) && answers[index] >= 0 && answers[index] < question.options.length);
   return { score, required, passed: questions.length > 0 && allAnswered && score >= required };
 }

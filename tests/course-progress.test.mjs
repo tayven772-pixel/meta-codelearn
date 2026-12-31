@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { courseLessonKey, courseCapstoneKey, lessonIsComplete, courseSummary, countCompletedCourseLessons, checkCourseAnswer, checkCourseQuiz, capstoneIsComplete } from '../src/lib/courseProgress.ts';
+import { courseLessonKey, courseCapstoneKey, lessonIsComplete, courseSummary, countCompletedCourseLessons, checkCourseAnswer, checkCourseQuiz, capstoneIsComplete, recommendedCourseLesson, experienceLevel, requiredCheckpointAnswers } from '../src/lib/courseProgress.ts';
 
 const lesson = id => ({id});
 const python = {languageId:'python', lessons:[lesson('intro'),lesson('loops')]};
@@ -41,4 +41,31 @@ test('checkpoint requires at least two thirds correct and all questions answered
   assert.equal(checkCourseQuiz(qs,{0:0,1:1}).passed,false);
   assert.equal(checkCourseQuiz(qs,{0:0,1:1,2:99}).passed,false);
   assert.equal(checkCourseQuiz(qs,{0:0,1:0,2:0}).passed,false);
+});
+
+test('experience recommendations select actual course tiers without awarding skipped progress', () => {
+  const course={languageId:'python',lessons:[
+    {id:'base', level:'beginner'},{id:'middle',level:'intermediate'},
+    {id:'hard',level:'advanced'},{id:'harder',level:'advanced'}
+  ]};
+  for(const [skillLevel,expected] of [['beginner','base'],['intermediate','middle'],['pro','hard']]){
+    const p={...empty,skillLevel};
+    assert.equal(recommendedCourseLesson(p,course).id,expected);
+    assert.equal(courseSummary(p,course).completed,0);
+    assert.equal(courseSummary(p,course).complete,false);
+  }
+  const key=courseLessonKey('python','hard');
+  const pro={skillLevel:'pro',completedLessonIds:[key],completedQuizLessonIds:[key]};
+  assert.equal(recommendedCourseLesson(pro,course).id,'harder');
+  const keys=[key,courseLessonKey('python','harder')];
+  assert.equal(recommendedCourseLesson({...pro,completedLessonIds:keys,completedQuizLessonIds:keys},course).id,'base');
+  assert.equal(experienceLevel({...empty,skillLevel:'unknown'}),'beginner');
+});
+test('Pro checkpoint requires every answer correct without changing saved completion',()=>{
+  const qs=[{answerIndex:0,options:['a','b']},{answerIndex:0,options:['a','b']},{answerIndex:0,options:['a','b']}];
+  assert.equal(requiredCheckpointAnswers(3,'beginner'),2);
+  assert.equal(requiredCheckpointAnswers(3,'intermediate'),2);
+  assert.equal(requiredCheckpointAnswers(3,'pro'),3);
+  assert.equal(checkCourseQuiz(qs,{0:0,1:0,2:1},'pro').passed,false);
+  assert.equal(checkCourseQuiz(qs,{0:0,1:0,2:0},'pro').passed,true);
 });

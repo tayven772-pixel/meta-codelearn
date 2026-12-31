@@ -51,9 +51,9 @@ import { getProgressionStats, learnerSkillLevels } from './data/progression';
 import { Typewriter } from './components/Typewriter';
 import FirebaseDisplayName from './components/FirebaseDisplayName';
 import { courses, courseFor, courseHref, courseLessonHref, courseFinalHref, totalCourseLessons } from './data/courses';
-import { countCompletedCourseLessons, courseSummary, lessonIsComplete } from './lib/courseProgress';
+import { countCompletedCourseLessons, courseSummary, lessonIsComplete, experienceLevel, recommendedCourseLesson } from './lib/courseProgress';
 import { CoursesCatalog, CourseOverview, IndependentLesson, CourseFinal } from './CoursePages';
-import { discordUser as readDiscordUser, firebaseUser as readFirebaseUser, logoutServerSessions, currentAccountScope, setAccountScope, ACCOUNT_SCOPE_EVENT, safeDestination, type DiscordUser, type FirebaseUser } from './auth-session';
+import { discordUser as readDiscordUser, firebaseUser as readFirebaseUser, logoutServerSessions, currentAccountScope, isConfirmedGuestScope, setAccountScope, ACCOUNT_SCOPE_EVENT, safeDestination, type DiscordUser, type FirebaseUser } from './auth-session';
 import {
   AuthFlowError, authErrorMessage, checkAuthOptions, registerEmail, resendEmailVerification,
   resetPassword, signInEmail, signInGoogle, verifyEmailAction, fetchFirebaseSession, fetchCoach, clearFirebaseClient, observeFirebaseAuth, FIREBASE_AUTH_EVENT,
@@ -429,25 +429,12 @@ function ThemeProvider({ children }: { children: ReactNode }) {
     let generation = 0;
     async function resolveAccountScope() {
       const request = ++generation;
-      const [emailScope, discordScope] = await Promise.all([
-        fetchFirebaseSession()
-          .then(async response => {
-            if (!response.ok) return null;
-            const data = await response.json().catch(() => ({}));
-            const user = readFirebaseUser(data);
-            return user ? `email-${user.id}` : null;
-          }).catch(() => null),
-        fetch('/api/auth/discord/me', { credentials: 'same-origin' })
-          .then(async response => {
-            if (!response.ok) return null;
-            const data = await response.json().catch(() => ({}));
-            const user = readDiscordUser(data);
-            return user ? `discord-${user.id}` : null;
-          }).catch(() => null),
+      const [email, discord] = await Promise.all([
+        checkLearningSession(fetchFirebaseSession(), 'email', readFirebaseUser),
+        checkLearningSession(fetch('/api/auth/discord/me', { credentials: 'same-origin' }), 'discord', readDiscordUser),
       ]);
       if (!active || request !== generation) return;
-      const nextScope = emailScope || discordScope || 'guest';
-      setAccountScope(nextScope);
+      setLearningAccountScope(email.scope || discord.scope, email.signedOut && discord.signedOut);
     }
     const unsubscribe = observeFirebaseAuth();
     const recheck = (event: Event) => {
@@ -508,6 +495,44 @@ function readProgress(storageKey: string): Progress {
   } catch {
     return { completedLessonIds: [] };
   }
+}
+
+// Session-scoped and one-shot: never infer a preference from old guest
+// progress, or from a temporary guest scope while authentication is loading.
+const PENDING_GUEST_LEVEL_KEY = 'meta-pending-guest-learning-level';
+
+async function checkLearningSession(
+  response: Promise<Response>,
+  provider: 'email' | 'discord',
+  readUser: (payload: unknown) => { id: string } | null,
+): Promise<{ scope: string | null; signedOut: boolean }> {
+  try {
+    const result = await response;
+    if (!result.ok) return { scope: null, signedOut: false };
+    const data = await result.json();
+    const user = readUser(data);
+    return { scope: user ? `${provider}-${user.id}` : null, signedOut: data?.authenticated === false };
+  } catch {
+    return { scope: null, signedOut: false };
+  }
+}
+
+function setLearningAccountScope(scope: string | null, confirmedSignedOut: boolean) {
+  if (scope && scope !== 'guest') {
+    try {
+      const pending = sessionStorage.getItem(PENDING_GUEST_LEVEL_KEY);
+      sessionStorage.removeItem(PENDING_GUEST_LEVEL_KEY);
+      if (pending === 'beginner' || pending === 'intermediate' || pending === 'pro') {
+        const key = `${PROGRESS_KEY}:${scope}`;
+        const progress = readProgress(key);
+        if (progress.skillLevel == null) {
+          // Copy only the explicitly selected difficulty, never guest work.
+          localStorage.setItem(key, JSON.stringify({ ...progress, skillLevel: pending }));
+        }
+      }
+    } catch { /* Browser storage may be unavailable. */ }
+  }
+  setAccountScope(scope, confirmedSignedOut);
 }
 
 function useProgress() {
@@ -592,15 +617,23 @@ function useProgress() {
         };
   });
 
-  const setSkillLevel = (skillLevel: LearnerSkillLevel) => setSnapshot((current) => {
-    if (storageKey !== `${PROGRESS_KEY}:${currentAccountScope()}`) return current;
-    const currentProgress = current.storageKey === storageKey
-      ? current.progress
-      : readProgress(storageKey);
-    return currentProgress.skillLevel === skillLevel
-      ? current
-      : { storageKey, progress: { ...currentProgress, skillLevel } };
-  });
+  const setSkillLevel = (skillLevel: LearnerSkillLevel) => {
+    if (storageKey !== `${PROGRESS_KEY}:${currentAccountScope()}`) return;
+    if (currentAccountScope() === 'guest') {
+      try {
+        if (isConfirmedGuestScope()) sessionStorage.setItem(PENDING_GUEST_LEVEL_KEY, skillLevel);
+        else sessionStorage.removeItem(PENDING_GUEST_LEVEL_KEY);
+      } catch { /* Browser storage may be unavailable. */ }
+    }
+    setSnapshot((current) => {
+      const currentProgress = current.storageKey === storageKey
+        ? current.progress
+        : readProgress(storageKey);
+      return currentProgress.skillLevel === skillLevel
+        ? current
+        : { storageKey, progress: { ...currentProgress, skillLevel } };
+    });
+  };
 
   return { progress, complete, completeQuiz, setSkillLevel };
 }
@@ -837,7 +870,7 @@ function HomePage() {
   const currentCourse = courseFor(preferredLanguage) ?? courses[0];
   const courseStatus = courseSummary(progress, currentCourse);
   const completedCount = countCompletedCourseLessons(courses, progress);
-  const nextLesson = courseStatus.nextLesson;
+  const nextLesson = recommendedCourseLesson(progress, currentCourse);
   const nextLessonIndex = nextLesson ? currentCourse.lessons.indexOf(nextLesson) : -1;
   const completion = Math.min(100, (completedCount / totalCourseLessons) * 100);
   const graduated = courses.filter(course => courseSummary(progress, course).complete).length;
@@ -913,6 +946,8 @@ function HomePage() {
             <div className="visual-stamp"><span><b>12</b><br />ways to begin</span></div>
           </div>
         </section>
+
+        <ExperienceSelector progress={progress} onSkillLevelChange={setSkillLevel} recommendedTitle={nextLesson?.title ?? currentCourse.capstone.title} recommendedUrl={nextUrl} languageName={languageFor(currentCourse.languageId).name} />
 
         <section className="momentum-panel" aria-labelledby="momentum-heading">
           <div className="momentum-intro">
@@ -1032,7 +1067,7 @@ function HomePage() {
             <Link href="/courses" className="button-secondary">Browse all 12 courses <ArrowRight aria-hidden="true" /></Link>
           </div>
         </section>
-        <ProgressionSection progress={progress} onSkillLevelChange={setSkillLevel} />
+        <ProgressionSection progress={progress} />
         <footer className="footer">
           <div className="footer-grid">
             <div className="footer-brand">
@@ -2358,7 +2393,7 @@ function SettingsPage() {
                 <div className="settings-row">
                   <div>
                     <strong>Coding experience</strong>
-                    <span id="settings-coding-experience-description">{selectedSkillLevel.description} Choose any level, anytime. This updates learning guidance in this browser without changing completed work, XP, or your subscription.</span>
+                    <span id="settings-coding-experience-description">{selectedSkillLevel.description} Choose any level, anytime. This changes the recommended lesson difficulty, worked-example guidance and Pro checkpoints without changing completed work, XP, or your subscription.</span>
                   </div>
                   <select
                     className="settings-select"
@@ -3230,21 +3265,39 @@ function PrivacyPage() {
   );
 }
 
-function ProgressionSection({
-  progress,
-  onSkillLevelChange,
-}: {
+function ExperienceSelector({ progress, onSkillLevelChange, recommendedTitle, recommendedUrl, languageName }: {
   progress: Progress;
   onSkillLevelChange: (skillLevel: LearnerSkillLevel) => void;
+  recommendedTitle: string;
+  recommendedUrl: string;
+  languageName: string;
 }) {
-  const stats = getProgressionStats(progress);
-  const skillLevel = progress.skillLevel ?? 'beginner';
+  const skillLevel = experienceLevel(progress);
   const skillAdvice: Record<LearnerSkillLevel, string> = {
-    beginner: 'Recommended pace: follow the lessons in order and use hints whenever you need them.',
-    intermediate: 'Recommended pace: try each exercise before opening its hint.',
-    pro: 'Recommended pace: use the trail as a quick fundamentals refresher.',
+    beginner: 'Start with the foundations. Worked examples and hints are available immediately.',
+    intermediate: 'Jump into intermediate exercises. Try the problem before opening the worked example.',
+    pro: 'Tackle advanced exercises with less scaffolding and a perfect-score checkpoint.',
   };
+  return <section className="experience-selector" aria-labelledby="experience-heading" data-testid="section-experience">
+    <div className="experience-selector-heading">
+      <div><p className="section-kicker">YOUR LEARNING DIFFICULTY</p><h2 id="experience-heading">Choose your coding experience</h2><p>Start where you feel comfortable. All lessons stay accessible and progress is never skipped or reset.</p></div>
+      <Link href="/settings#learning" className="button-secondary">Change in Settings <Settings aria-hidden="true" /></Link>
+    </div>
+    <fieldset className="skill-level-fieldset">
+      <legend className="experience-legend">Experience level</legend>
+      <div className="skill-level-options">
+        {learnerSkillLevels.map(option => <button key={option.id} type="button" className={`skill-level-option${skillLevel === option.id ? ' selected' : ''}`} onClick={() => onSkillLevelChange(option.id)} aria-pressed={skillLevel === option.id} data-testid={`button-skill-level-${option.id}`}>
+          <strong>{option.label}</strong><span>{option.description}</span>
+        </button>)}
+      </div>
+      <p className="skill-level-advice" data-testid="text-skill-level-advice">{skillAdvice[skillLevel]}</p>
+    </fieldset>
+    <div className="experience-next"><div><small>Recommended next · {languageName}</small><strong>{recommendedTitle}</strong></div><Link href={recommendedUrl} className="button-primary" data-testid="experience-start">Start recommended lesson <ArrowRight aria-hidden="true" /></Link></div>
+  </section>;
+}
 
+function ProgressionSection({ progress }: { progress: Progress }) {
+  const stats = getProgressionStats(progress);
   return (
     <section className="progression-section" aria-labelledby="progression-heading" data-testid="section-progression">
       <div className="progression-summary">
@@ -3272,25 +3325,6 @@ function ProgressionSection({
           <span className="level-progress-fill" style={{ width: `${stats.levelProgress}%` }} />
         </div>
 
-        <fieldset className="skill-level-fieldset">
-          <legend>Your coding experience</legend>
-          <div className="skill-level-options">
-            {learnerSkillLevels.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className={`skill-level-option${skillLevel === option.id ? ' selected' : ''}`}
-                onClick={() => onSkillLevelChange(option.id)}
-                aria-pressed={skillLevel === option.id}
-                data-testid={`button-skill-level-${option.id}`}
-              >
-                <strong>{option.label}</strong>
-                <span>{option.description}</span>
-              </button>
-            ))}
-          </div>
-          <p className="skill-level-advice" data-testid="text-skill-level-advice">{skillAdvice[skillLevel]} <Link href="/settings#learning" className="policy-link">Change in Settings</Link></p>
-        </fieldset>
       </div>
 
       <div className="rewards-panel">
@@ -4387,27 +4421,13 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
     const check = (hideWhileChecking = true) => {
     const request = ++generation;
     if (hideWhileChecking) setStatus('checking');
-    const emailCheck = fetchFirebaseSession()
-      .then(async response => {
-        if (!response.ok) return null;
-        const data = await response.json().catch(() => ({}));
-        const user = readFirebaseUser(data);
-        return user ? `email-${user.id}` : null;
-      })
-      .catch(() => null);
-    const discordCheck = fetch('/api/auth/discord/me', { credentials: 'same-origin' })
-      .then(async response => {
-        if (!response.ok) return null;
-        const data = await response.json().catch(() => ({}));
-        const user = readDiscordUser(data);
-        return user ? `discord-${user.id}` : null;
-      })
-      .catch(() => null);
+    const emailCheck = checkLearningSession(fetchFirebaseSession(), 'email', readFirebaseUser);
+    const discordCheck = checkLearningSession(fetch('/api/auth/discord/me', { credentials: 'same-origin' }), 'discord', readDiscordUser);
 
-    Promise.all([emailCheck, discordCheck]).then(([emailScope, discordScope]) => {
+    Promise.all([emailCheck, discordCheck]).then(([email, discord]) => {
       if (!active || request !== generation) return;
-      const scope = emailScope || discordScope;
-      setAccountScope(scope);
+      const scope = email.scope || discord.scope;
+      setLearningAccountScope(scope, email.signedOut && discord.signedOut);
       setAccountKey(scope || 'guest');
       setStatus(scope ? 'signed-in' : 'signed-out');
     });

@@ -7,9 +7,9 @@ export const learnerSkillLevels: {
   label: string;
   description: string;
 }[] = [
-  { id: 'beginner', label: 'Beginner', description: 'I’m new to coding.' },
-  { id: 'intermediate', label: 'Intermediate', description: 'I know some basics and want more practice.' },
-  { id: 'pro', label: 'Pro', description: 'I have coding experience and want a quick refresher.' },
+  { id: 'beginner', label: 'Beginner', description: 'Start with fundamentals and worked examples.' },
+  { id: 'intermediate', label: 'Intermediate', description: 'Start at intermediate lessons with less guidance.' },
+  { id: 'pro', label: 'Pro', description: 'Start at advanced lessons and aim for perfect checkpoints.' },
 ];
 
 const levelNames = [

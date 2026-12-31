@@ -66,10 +66,13 @@ export async function logoutServerSessions(): Promise<void> {
 // Account scope is set only from the current server-verified response, never
 // from a stale or user-editable localStorage account selector.
 let accountScope = 'guest';
+let confirmedGuestScope = false;
 export const ACCOUNT_SCOPE_EVENT = 'meta-account-scope-change';
 export function currentAccountScope() { return accountScope; }
-export function setAccountScope(scope: string | null) {
+export function isConfirmedGuestScope() { return confirmedGuestScope; }
+export function setAccountScope(scope: string | null, confirmedSignedOut = false) {
   const next = scope || 'guest';
+  confirmedGuestScope = next === 'guest' && confirmedSignedOut;
   if (next === accountScope) return;
   accountScope = next;
   window.dispatchEvent(new CustomEvent(ACCOUNT_SCOPE_EVENT));
