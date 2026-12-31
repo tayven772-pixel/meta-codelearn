@@ -53,7 +53,7 @@ import FirebaseDisplayName from './components/FirebaseDisplayName';
 import { courses, courseFor, courseHref, courseLessonHref, courseFinalHref, totalCourseLessons } from './data/courses';
 import { countCompletedCourseLessons, courseSummary, lessonIsComplete, experienceLevel, recommendedCourseLesson } from './lib/courseProgress';
 import { CoursesCatalog, CourseOverview, IndependentLesson, CourseFinal } from './CoursePages';
-import { discordUser as readDiscordUser, firebaseUser as readFirebaseUser, logoutServerSessions, currentAccountScope, setAccountScope, ACCOUNT_SCOPE_EVENT, safeDestination, type DiscordUser, type FirebaseUser } from './auth-session';
+import { discordUser as readDiscordUser, firebaseUser as readFirebaseUser, logoutServerSessions, currentAccountScope, isConfirmedGuestScope, setAccountScope, ACCOUNT_SCOPE_EVENT, safeDestination, type DiscordUser, type FirebaseUser } from './auth-session';
 import {
   AuthFlowError, authErrorMessage, checkAuthOptions, registerEmail, resendEmailVerification,
   resetPassword, signInEmail, signInGoogle, verifyEmailAction, fetchFirebaseSession, fetchCoach, clearFirebaseClient, observeFirebaseAuth, FIREBASE_AUTH_EVENT,
@@ -429,25 +429,12 @@ function ThemeProvider({ children }: { children: ReactNode }) {
     let generation = 0;
     async function resolveAccountScope() {
       const request = ++generation;
-      const [emailScope, discordScope] = await Promise.all([
-        fetchFirebaseSession()
-          .then(async response => {
-            if (!response.ok) return null;
-            const data = await response.json().catch(() => ({}));
-            const user = readFirebaseUser(data);
-            return user ? `email-${user.id}` : null;
-          }).catch(() => null),
-        fetch('/api/auth/discord/me', { credentials: 'same-origin' })
-          .then(async response => {
-            if (!response.ok) return null;
-            const data = await response.json().catch(() => ({}));
-            const user = readDiscordUser(data);
-            return user ? `discord-${user.id}` : null;
-          }).catch(() => null),
+      const [email, discord] = await Promise.all([
+        checkLearningSession(fetchFirebaseSession(), 'email', readFirebaseUser),
+        checkLearningSession(fetch('/api/auth/discord/me', { credentials: 'same-origin' }), 'discord', readDiscordUser),
       ]);
       if (!active || request !== generation) return;
-      const nextScope = emailScope || discordScope || 'guest';
-      setAccountScope(nextScope);
+      setLearningAccountScope(email.scope || discord.scope, email.signedOut && discord.signedOut);
     }
     const unsubscribe = observeFirebaseAuth();
     const recheck = (event: Event) => {
@@ -508,6 +495,44 @@ function readProgress(storageKey: string): Progress {
   } catch {
     return { completedLessonIds: [] };
   }
+}
+
+// Session-scoped and one-shot: never infer a preference from old guest
+// progress, or from a temporary guest scope while authentication is loading.
+const PENDING_GUEST_LEVEL_KEY = 'meta-pending-guest-learning-level';
+
+async function checkLearningSession(
+  response: Promise<Response>,
+  provider: 'email' | 'discord',
+  readUser: (payload: unknown) => { id: string } | null,
+): Promise<{ scope: string | null; signedOut: boolean }> {
+  try {
+    const result = await response;
+    if (!result.ok) return { scope: null, signedOut: false };
+    const data = await result.json();
+    const user = readUser(data);
+    return { scope: user ? `${provider}-${user.id}` : null, signedOut: data?.authenticated === false };
+  } catch {
+    return { scope: null, signedOut: false };
+  }
+}
+
+function setLearningAccountScope(scope: string | null, confirmedSignedOut: boolean) {
+  if (scope && scope !== 'guest') {
+    try {
+      const pending = sessionStorage.getItem(PENDING_GUEST_LEVEL_KEY);
+      sessionStorage.removeItem(PENDING_GUEST_LEVEL_KEY);
+      if (pending === 'beginner' || pending === 'intermediate' || pending === 'pro') {
+        const key = `${PROGRESS_KEY}:${scope}`;
+        const progress = readProgress(key);
+        if (progress.skillLevel == null) {
+          // Copy only the explicitly selected difficulty, never guest work.
+          localStorage.setItem(key, JSON.stringify({ ...progress, skillLevel: pending }));
+        }
+      }
+    } catch { /* Browser storage may be unavailable. */ }
+  }
+  setAccountScope(scope, confirmedSignedOut);
 }
 
 function useProgress() {
@@ -592,15 +617,23 @@ function useProgress() {
         };
   });
 
-  const setSkillLevel = (skillLevel: LearnerSkillLevel) => setSnapshot((current) => {
-    if (storageKey !== `${PROGRESS_KEY}:${currentAccountScope()}`) return current;
-    const currentProgress = current.storageKey === storageKey
-      ? current.progress
-      : readProgress(storageKey);
-    return currentProgress.skillLevel === skillLevel
-      ? current
-      : { storageKey, progress: { ...currentProgress, skillLevel } };
-  });
+  const setSkillLevel = (skillLevel: LearnerSkillLevel) => {
+    if (storageKey !== `${PROGRESS_KEY}:${currentAccountScope()}`) return;
+    if (currentAccountScope() === 'guest') {
+      try {
+        if (isConfirmedGuestScope()) sessionStorage.setItem(PENDING_GUEST_LEVEL_KEY, skillLevel);
+        else sessionStorage.removeItem(PENDING_GUEST_LEVEL_KEY);
+      } catch { /* Browser storage may be unavailable. */ }
+    }
+    setSnapshot((current) => {
+      const currentProgress = current.storageKey === storageKey
+        ? current.progress
+        : readProgress(storageKey);
+      return currentProgress.skillLevel === skillLevel
+        ? current
+        : { storageKey, progress: { ...currentProgress, skillLevel } };
+    });
+  };
 
   return { progress, complete, completeQuiz, setSkillLevel };
 }
@@ -4388,27 +4421,13 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
     const check = (hideWhileChecking = true) => {
     const request = ++generation;
     if (hideWhileChecking) setStatus('checking');
-    const emailCheck = fetchFirebaseSession()
-      .then(async response => {
-        if (!response.ok) return null;
-        const data = await response.json().catch(() => ({}));
-        const user = readFirebaseUser(data);
-        return user ? `email-${user.id}` : null;
-      })
-      .catch(() => null);
-    const discordCheck = fetch('/api/auth/discord/me', { credentials: 'same-origin' })
-      .then(async response => {
-        if (!response.ok) return null;
-        const data = await response.json().catch(() => ({}));
-        const user = readDiscordUser(data);
-        return user ? `discord-${user.id}` : null;
-      })
-      .catch(() => null);
+    const emailCheck = checkLearningSession(fetchFirebaseSession(), 'email', readFirebaseUser);
+    const discordCheck = checkLearningSession(fetch('/api/auth/discord/me', { credentials: 'same-origin' }), 'discord', readDiscordUser);
 
-    Promise.all([emailCheck, discordCheck]).then(([emailScope, discordScope]) => {
+    Promise.all([emailCheck, discordCheck]).then(([email, discord]) => {
       if (!active || request !== generation) return;
-      const scope = emailScope || discordScope;
-      setAccountScope(scope);
+      const scope = email.scope || discord.scope;
+      setLearningAccountScope(scope, email.signedOut && discord.signedOut);
       setAccountKey(scope || 'guest');
       setStatus(scope ? 'signed-in' : 'signed-out');
     });
