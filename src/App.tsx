@@ -51,7 +51,7 @@ import { getProgressionStats, learnerSkillLevels } from './data/progression';
 import { Typewriter } from './components/Typewriter';
 import FirebaseDisplayName from './components/FirebaseDisplayName';
 import { courses, courseFor, courseHref, courseLessonHref, courseFinalHref, totalCourseLessons } from './data/courses';
-import { countCompletedCourseLessons, courseSummary, lessonIsComplete } from './lib/courseProgress';
+import { countCompletedCourseLessons, courseSummary, lessonIsComplete, experienceLevel, recommendedCourseLesson } from './lib/courseProgress';
 import { CoursesCatalog, CourseOverview, IndependentLesson, CourseFinal } from './CoursePages';
 import { discordUser as readDiscordUser, firebaseUser as readFirebaseUser, logoutServerSessions, currentAccountScope, setAccountScope, ACCOUNT_SCOPE_EVENT, safeDestination, type DiscordUser, type FirebaseUser } from './auth-session';
 import {
@@ -837,7 +837,7 @@ function HomePage() {
   const currentCourse = courseFor(preferredLanguage) ?? courses[0];
   const courseStatus = courseSummary(progress, currentCourse);
   const completedCount = countCompletedCourseLessons(courses, progress);
-  const nextLesson = courseStatus.nextLesson;
+  const nextLesson = recommendedCourseLesson(progress, currentCourse);
   const nextLessonIndex = nextLesson ? currentCourse.lessons.indexOf(nextLesson) : -1;
   const completion = Math.min(100, (completedCount / totalCourseLessons) * 100);
   const graduated = courses.filter(course => courseSummary(progress, course).complete).length;
@@ -913,6 +913,8 @@ function HomePage() {
             <div className="visual-stamp"><span><b>12</b><br />ways to begin</span></div>
           </div>
         </section>
+
+        <ExperienceSelector progress={progress} onSkillLevelChange={setSkillLevel} recommendedTitle={nextLesson?.title ?? currentCourse.capstone.title} recommendedUrl={nextUrl} languageName={languageFor(currentCourse.languageId).name} />
 
         <section className="momentum-panel" aria-labelledby="momentum-heading">
           <div className="momentum-intro">
@@ -1032,7 +1034,7 @@ function HomePage() {
             <Link href="/courses" className="button-secondary">Browse all 12 courses <ArrowRight aria-hidden="true" /></Link>
           </div>
         </section>
-        <ProgressionSection progress={progress} onSkillLevelChange={setSkillLevel} />
+        <ProgressionSection progress={progress} />
         <footer className="footer">
           <div className="footer-grid">
             <div className="footer-brand">
@@ -2358,7 +2360,7 @@ function SettingsPage() {
                 <div className="settings-row">
                   <div>
                     <strong>Coding experience</strong>
-                    <span id="settings-coding-experience-description">{selectedSkillLevel.description} Choose any level, anytime. This updates learning guidance in this browser without changing completed work, XP, or your subscription.</span>
+                    <span id="settings-coding-experience-description">{selectedSkillLevel.description} Choose any level, anytime. This changes the recommended lesson difficulty, worked-example guidance and Pro checkpoints without changing completed work, XP, or your subscription.</span>
                   </div>
                   <select
                     className="settings-select"
@@ -3230,21 +3232,39 @@ function PrivacyPage() {
   );
 }
 
-function ProgressionSection({
-  progress,
-  onSkillLevelChange,
-}: {
+function ExperienceSelector({ progress, onSkillLevelChange, recommendedTitle, recommendedUrl, languageName }: {
   progress: Progress;
   onSkillLevelChange: (skillLevel: LearnerSkillLevel) => void;
+  recommendedTitle: string;
+  recommendedUrl: string;
+  languageName: string;
 }) {
-  const stats = getProgressionStats(progress);
-  const skillLevel = progress.skillLevel ?? 'beginner';
+  const skillLevel = experienceLevel(progress);
   const skillAdvice: Record<LearnerSkillLevel, string> = {
-    beginner: 'Recommended pace: follow the lessons in order and use hints whenever you need them.',
-    intermediate: 'Recommended pace: try each exercise before opening its hint.',
-    pro: 'Recommended pace: use the trail as a quick fundamentals refresher.',
+    beginner: 'Start with the foundations. Worked examples and hints are available immediately.',
+    intermediate: 'Jump into intermediate exercises. Try the problem before opening the worked example.',
+    pro: 'Tackle advanced exercises with less scaffolding and a perfect-score checkpoint.',
   };
+  return <section className="experience-selector" aria-labelledby="experience-heading" data-testid="section-experience">
+    <div className="experience-selector-heading">
+      <div><p className="section-kicker">YOUR LEARNING DIFFICULTY</p><h2 id="experience-heading">Choose your coding experience</h2><p>Start where you feel comfortable. All lessons stay accessible and progress is never skipped or reset.</p></div>
+      <Link href="/settings#learning" className="button-secondary">Change in Settings <Settings aria-hidden="true" /></Link>
+    </div>
+    <fieldset className="skill-level-fieldset">
+      <legend className="experience-legend">Experience level</legend>
+      <div className="skill-level-options">
+        {learnerSkillLevels.map(option => <button key={option.id} type="button" className={`skill-level-option${skillLevel === option.id ? ' selected' : ''}`} onClick={() => onSkillLevelChange(option.id)} aria-pressed={skillLevel === option.id} data-testid={`button-skill-level-${option.id}`}>
+          <strong>{option.label}</strong><span>{option.description}</span>
+        </button>)}
+      </div>
+      <p className="skill-level-advice" data-testid="text-skill-level-advice">{skillAdvice[skillLevel]}</p>
+    </fieldset>
+    <div className="experience-next"><div><small>Recommended next · {languageName}</small><strong>{recommendedTitle}</strong></div><Link href={recommendedUrl} className="button-primary" data-testid="experience-start">Start recommended lesson <ArrowRight aria-hidden="true" /></Link></div>
+  </section>;
+}
 
+function ProgressionSection({ progress }: { progress: Progress }) {
+  const stats = getProgressionStats(progress);
   return (
     <section className="progression-section" aria-labelledby="progression-heading" data-testid="section-progression">
       <div className="progression-summary">
@@ -3272,25 +3292,6 @@ function ProgressionSection({
           <span className="level-progress-fill" style={{ width: `${stats.levelProgress}%` }} />
         </div>
 
-        <fieldset className="skill-level-fieldset">
-          <legend>Your coding experience</legend>
-          <div className="skill-level-options">
-            {learnerSkillLevels.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className={`skill-level-option${skillLevel === option.id ? ' selected' : ''}`}
-                onClick={() => onSkillLevelChange(option.id)}
-                aria-pressed={skillLevel === option.id}
-                data-testid={`button-skill-level-${option.id}`}
-              >
-                <strong>{option.label}</strong>
-                <span>{option.description}</span>
-              </button>
-            ))}
-          </div>
-          <p className="skill-level-advice" data-testid="text-skill-level-advice">{skillAdvice[skillLevel]} <Link href="/settings#learning" className="policy-link">Change in Settings</Link></p>
-        </fieldset>
       </div>
 
       <div className="rewards-panel">
