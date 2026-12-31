@@ -2276,7 +2276,8 @@ html[data-reduced-motion='true'] *::after {
 .settings-rows .settings-row:last-child { border-bottom: 0; }
 .settings-rows .settings-row > div { min-width: 0; }
 .settings-rows .settings-row strong { display: block; font-size: 13px; }
-.settings-rows .settings-row span { display: block; margin-top: 3px; color: hsl(var(--muted-foreground)); font-size: 11px; line-height: 1.55; }
+/* Only style description text; switch track/thumb spans have their own geometry. */
+.settings-rows .settings-row > div > span { display: block; margin-top: 3px; color: hsl(var(--muted-foreground)); font-size: 11px; line-height: 1.55; }
 .settings-body { padding: 20px 22px; }
 .settings-inline-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .settings-note { margin: 12px 0 0; color: hsl(var(--muted-foreground)); font-size: 10px; line-height: 1.6; }
