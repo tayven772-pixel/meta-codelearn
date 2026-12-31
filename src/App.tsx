@@ -1,5 +1,5 @@
 
-import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { createContext, Fragment, lazy, Suspense, useContext, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation, useParams } from 'wouter';
 import {
   ArrowLeft,
@@ -57,7 +57,7 @@ import { CoursesCatalog, CourseOverview, IndependentLesson, CourseFinal } from '
 import { discordUser as readDiscordUser, firebaseUser as readFirebaseUser, logoutServerSessions, currentAccountScope, setAccountScope, ACCOUNT_SCOPE_EVENT, safeDestination, type DiscordUser, type FirebaseUser } from './auth-session';
 import {
   AuthFlowError, authErrorMessage, checkAuthOptions, registerEmail, resendEmailVerification,
-  resetPassword, signInEmail, signInGoogle, verifyEmailAction, fetchFirebaseSession, clearFirebaseClient, observeFirebaseAuth, FIREBASE_AUTH_EVENT,
+  resetPassword, signInEmail, signInGoogle, verifyEmailAction, fetchFirebaseSession, fetchCoach, clearFirebaseClient, observeFirebaseAuth, FIREBASE_AUTH_EVENT,
 } from './firebase-client';
 
 const CodePlaygroundPage = lazy(() => import('./CodePlayground'));
@@ -279,8 +279,7 @@ async function logoutAll() {
   if (outcomes.some(result => result.status === 'rejected')) throw new Error('Could not sign out completely.');
 }
 
-function projectsStorageKey(): string {
-  const scope = currentAccountScope();
+function projectsStorageKey(scope = currentAccountScope()): string {
   return scope === 'guest' ? PROJECTS_KEY : `${PROJECTS_KEY}:${scope}`;
 }
 
@@ -308,9 +307,10 @@ function readProjects(): MetaProject[] {
   }
 }
 
-function writeProjects(projects: MetaProject[]) {
+function writeProjects(projects: MetaProject[], expectedScope = currentAccountScope()) {
+  if (currentAccountScope() !== expectedScope) return;
   try {
-    localStorage.setItem(projectsStorageKey(), JSON.stringify(projects));
+    localStorage.setItem(projectsStorageKey(expectedScope), JSON.stringify(projects));
   } catch {
     // Keep projects in memory when storage is unavailable.
   }
@@ -1257,6 +1257,7 @@ function PlayPage() {
 }
 
 function ProjectsPage() {
+  const [expectedScope] = useState(currentAccountScope);
   const templates = [
     ['Website', 'HTML, CSS, and JavaScript starter'],
     ['Game', 'Browser game starter'],
@@ -1284,7 +1285,7 @@ function ProjectsPage() {
   const [sending, setSending] = useState(false);
   const [aiError, setAiError] = useState('');
 
-  useEffect(() => writeProjects(projects), [projects]);
+  useEffect(() => writeProjects(projects, expectedScope), [projects, expectedScope]);
 
   const starterFilesFor = (type: string): Record<string, string> => {
     const starters: Record<string, Record<string, string>> = {
@@ -1325,7 +1326,7 @@ function ProjectsPage() {
     };
     const nextProjects = [...projects, project];
     // Persist before navigating: ProjectPage initializes from localStorage on mount.
-    writeProjects(nextProjects);
+    writeProjects(nextProjects, expectedScope);
     setProjects(nextProjects);
     setProjectName('');
     setProjectType('Blank');
@@ -1341,16 +1342,13 @@ function ProjectsPage() {
     setAiError('');
 
     try {
-      const response = await fetch('/api/coach', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
+      const response = await fetchCoach(JSON.stringify({
           message: prompt,
           track: 'Project Builder',
           project: null,
-        }),
-      });
+        }), expectedScope);
       const payload = await readCoachResponse(response);
+      if (currentAccountScope() !== expectedScope) return;
       if (!response.ok) throw new Error(payload?.error || 'Meta AI could not start the project.');
 
       const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -1369,7 +1367,7 @@ function ProjectsPage() {
 
       const next = [...projects, project];
       setProjects(next);
-      writeProjects(next);
+      writeProjects(next, expectedScope);
       setMessage('');
       setLocation(`/projects/${id}`);
     } catch (error) {
@@ -1518,6 +1516,7 @@ function ProjectsPage() {
 }
 
 function ProjectPage() {
+  const [expectedScope] = useState(currentAccountScope);
   const params = useParams<{ projectId: string }>();
   const [, setLocation] = useLocation();
   const [projects, setProjects] = useState<MetaProject[]>(() => readProjects());
@@ -1547,7 +1546,7 @@ function ProjectPage() {
   });
   const [wordWrap] = useState(() => readFlag('meta-editor-word-wrap', true));
 
-  useEffect(() => writeProjects(projects), [projects]);
+  useEffect(() => writeProjects(projects, expectedScope), [projects, expectedScope]);
 
   const currentFiles = project?.files || {};
   const fileEntries = Object.entries(currentFiles);
@@ -1608,7 +1607,7 @@ function ProjectPage() {
     );
 
     setProjects(nextProjects);
-    writeProjects(nextProjects);
+    writeProjects(nextProjects, expectedScope);
     setActiveFile(path);
     setNewFileName('');
     setShowNewFile(false);
@@ -1665,18 +1664,15 @@ function ProjectPage() {
     setMessage('');
 
     try {
-      const response = await fetch('/api/coach', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
+      const response = await fetchCoach(JSON.stringify({
           message: prompt,
           track: 'Project Builder',
           project: { ...project, files: currentFiles },
           history: project.messages || [],
           activeFile,
-        }),
-      });
+        }), expectedScope);
       const payload = await readCoachResponse(response);
+      if (currentAccountScope() !== expectedScope) return;
       if (!response.ok) throw new Error(payload?.error || 'Meta AI could not respond.');
 
       setProjects((current) => current.map((item) =>
@@ -1704,10 +1700,7 @@ function ProjectPage() {
     setAutoCorrecting(true);
     setError('');
     try {
-      const response = await fetch('/api/coach', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
+      const response = await fetchCoach(JSON.stringify({
           message: [
             'AUTO-CORRECT REQUEST. Inspect only the active file listed below and automatically correct errors you can confidently identify.',
             'Preserve the intended behavior, style, and existing features.',
@@ -1721,9 +1714,9 @@ function ProjectPage() {
           project: { ...project, files: currentFiles },
           history: [],
           activeFile,
-        }),
-      });
+        }), expectedScope);
       const payload = await readCoachResponse(response);
+      if (currentAccountScope() !== expectedScope) return;
       if (!response.ok) throw new Error(payload?.error || 'Auto-correct could not complete.');
       const correctedCode = payload?.project?.files?.[activeFile];
       if (typeof correctedCode !== 'string') {
@@ -1821,7 +1814,7 @@ function ProjectPage() {
             ? documentHtml.replace('</body>', jsFallback + '</body>')
             : documentHtml + jsFallback;
         }
-        return documentHtml;
+        return `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">` + documentHtml.replace(/^\s*<!doctype[^>]*>/i, '');
       })()
     : '';
 
@@ -3168,8 +3161,8 @@ function PrivacyPage() {
         <p>Cookies are small pieces of data stored by your browser. The current site uses first-party cookies needed for account sessions and secure sign-in flows:</p>
         <ul>
           <li><strong>__Host-meta_firebase_session</strong> — optional Firebase Admin mode uses a Firebase-signed HttpOnly, Secure, SameSite=Lax cookie for up to 5 days. The default Firebase SDK mode uses browser-managed authentication storage and refreshes short-lived ID tokens, which the server independently verifies.</li>
-          <li><strong>meta_discord_session</strong> — keeps a Discord sign-in session. It is configured to expire after up to 7 days and uses HttpOnly, Secure, and SameSite=Lax.</li>
-          <li><strong>meta_discord_oauth_state</strong> and <strong>meta_discord_return</strong> — temporary security cookies used to verify the Discord callback and remember the app page to return to. They last about 10 minutes. Firebase and Google handle the OAuth flow for Google accounts.</li>
+          <li><strong>__Host-meta_discord_session</strong> — keeps a Discord sign-in session. It is configured to expire after up to 7 days and uses HttpOnly, Secure, and SameSite=Lax.</li>
+          <li><strong>__Host-meta_discord_oauth_state</strong> and <strong>__Host-meta_discord_return</strong> — temporary security cookies used to verify the Discord callback and remember the app page to return to. They last about 10 minutes. Firebase and Google handle the OAuth flow for Google accounts.</li>
         </ul>
         <p>These cookies support authentication and protection against forged sign-in callbacks; they are not used by Meta for advertising. The current first-party website code does not intentionally set optional analytics or advertising cookies. If we add optional cookies or tracking in the future, we will update this notice and provide any choices or consent required by applicable law before enabling them.</p>
         <p>Google, Discord, Stripe, or another provider may use its own technologies on its own website when you leave Meta or use a third-party sign-in or checkout flow. Those providers control their own practices; see their privacy information below.</p>
@@ -4359,6 +4352,7 @@ function NotFound() {
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<'checking' | 'signed-in' | 'signed-out'>('checking');
+  const [accountKey, setAccountKey] = useState('guest');
 
   useEffect(() => {
     let active = true;
@@ -4387,6 +4381,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
       if (!active || request !== generation) return;
       const scope = emailScope || discordScope;
       setAccountScope(scope);
+      setAccountKey(scope || 'guest');
       setStatus(scope ? 'signed-in' : 'signed-out');
     });
     };
@@ -4402,7 +4397,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
     const next = window.location.pathname + window.location.search;
     return <Redirect to={`/sign-in?next=${encodeURIComponent(next)}`} />;
   }
-  return <>{children}</>;
+  return <Fragment key={accountKey}>{children}</Fragment>;
 }
 
 function UserPortal() {

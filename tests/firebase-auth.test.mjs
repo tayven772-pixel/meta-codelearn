@@ -166,7 +166,7 @@ test('unconfigured Discord is explicitly unauthenticated but signout clears only
     assert.deepEqual(await me.json(),{authenticated:false,configured:false,provider:'discord'});
     const logout=await request('/api/auth/discord/logout',{method:'POST',headers:validOriginHeaders});
     assert.equal(logout.status,200);
-    assert.match(logout.headers.get('set-cookie'),/^meta_discord_session=;.*Max-Age=0/);
+    assert.match(logout.headers.get('set-cookie'),/^__Host-meta_discord_session=;.*Max-Age=0/);
     assert.doesNotMatch(logout.headers.get('set-cookie'),new RegExp(SESSION_COOKIE));
   });
 });

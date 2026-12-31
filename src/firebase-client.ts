@@ -135,6 +135,23 @@ export async function fetchFirebaseSession(): Promise<Response> {
   return fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers });
 }
 
+export async function fetchCoach(body: string, expectedScope: string) {
+  const { currentAccountScope } = await import('./auth-session');
+  const headers = new Headers({ 'Content-Type': 'application/json', 'X-Meta-CSRF': '1' });
+  if (firebaseWebConfigured()) {
+    const auth = authClient();
+    await auth.authStateReady();
+    const user = auth.currentUser;
+    if (user) {
+      const token = await user.getIdToken();
+      if (auth.currentUser !== user || expectedScope !== 'email-' + user.uid) throw new AuthFlowError('Account changed.');
+      headers.set('Authorization', 'Bearer ' + token);
+    }
+  }
+  if (currentAccountScope() !== expectedScope || !expectedScope.startsWith('email-')) throw new AuthFlowError('Meta AI requires an approved email account.');
+  return fetch('/api/coach', { method: 'POST', credentials: 'same-origin', redirect: 'error', headers, body });
+}
+
 async function readServerFirebaseIdentity() {
   const response = await fetchFirebaseSession();
   if (!response.ok) return null;
