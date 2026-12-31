@@ -1,0 +1,48 @@
+name: Provision new Meta Code Discord server
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Preview or create missing server resources'
+        type: choice
+        options: [dry-run, apply]
+        default: dry-run
+      guild_id:
+        description: 'Optional verified exact Meta Code guild ID (required if multiple matches)'
+        type: string
+        required: false
+      confirmation:
+        description: 'For apply, type PROVISION_META_CODE'
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: provision-meta-code-discord
+  cancel-in-progress: false
+jobs:
+  provision:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'tayven772-pixel/meta-codelearn' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' &&
+      github.actor == 'tayven772-pixel' &&
+      github.triggering_actor == 'tayven772-pixel'
+    environment: meta-code-discord-provision
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out dispatched main commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test isolated provisioning logic
+        run: node --test tools/discord/provision.test.mjs
+      - name: Run explicitly requested provisioning
+        env:
+          META_CODE_DISCORD_BOT_TOKEN: ${{ secrets.META_CODE_DISCORD_BOT_TOKEN }}
+          META_CODE_DISCORD_CONFIRM: ${{ inputs.confirmation }}
+          META_CODE_DISCORD_MODE: ${{ inputs.mode }}
+          META_CODE_DISCORD_GUILD: ${{ inputs.guild_id }}
+        run: node tools/discord/provision.mjs "$META_CODE_DISCORD_MODE" "$META_CODE_DISCORD_GUILD"
