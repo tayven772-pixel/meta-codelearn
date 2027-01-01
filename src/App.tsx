@@ -159,7 +159,7 @@ const playTracks: PlayTrack[] = [
     skills: ['Datapacks', 'Functions', 'Predicates', 'Resource packs'],
     projects: ['Custom advancement', 'Arena functions', 'Utility datapack'],
   },
-  {
+  { 
     id: 'mcje-mods',
     title: 'Minecraft Java Mods',
     shortTitle: 'MCJE Mods',
@@ -349,7 +349,9 @@ const aiPlans: Plan[] = [
       '40 AI credits every month',
       'Up to 3 active projects',
       'Levels, XP, and milestone rewards',
-      'Progress saved in this browser for your signed-in account',
+      'Progress saved in this browser for your signed-in account'
+      '24/7 Email Support with 1 hours waiting period'
+      ,
     ],
   },
   {
@@ -369,7 +371,7 @@ const aiPlans: Plan[] = [
       'Up to 25 active projects',
       'Project-aware AI context',
       'Faster AI responses',
-      'Email support',
+      '24/7 Email support',
     ],
     featured: true,
   },
@@ -390,7 +392,7 @@ const aiPlans: Plan[] = [
       'Unlimited active projects',
       'Largest AI context window',
       'Priority AI queue',
-      'Priority support',
+      'Email Priority support',
     ],
   },
 ];
