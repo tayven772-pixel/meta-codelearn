@@ -1,0 +1,53 @@
+name: Experimental Rust course benchmark
+on:
+  push:
+    branches: [experiment/rust-benchmark-20270101]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/experiment/rust-benchmark-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Toolchain and environment
+        run: |
+          node --version
+          rustc --version
+          lscpu | grep -E 'Model name|CPU\(s\)|Architecture'
+          free -m
+      - name: Install locked dependencies without lifecycle scripts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Generate fixture using production TypeScript
+        run: node experiments/rust-benchmark/node.cjs fixture "$RUNNER_TEMP/meta-rust-bench"
+      - name: Compile optimized Rust and compare exact output
+        run: |
+          rustc --edition=2021 -C opt-level=3 experiments/rust-benchmark/main.rs -o "$RUNNER_TEMP/meta-rust-bench/bench"
+          "$RUNNER_TEMP/meta-rust-bench/bench" "$RUNNER_TEMP/meta-rust-bench/fixture.tsv" "$RUNNER_TEMP/meta-rust-bench/expected.tsv" "$RUNNER_TEMP/meta-rust-bench/actual.tsv" | tee "$RUNNER_TEMP/meta-rust-bench/rust-result.json"
+          diff -u "$RUNNER_TEMP/meta-rust-bench/expected.tsv" "$RUNNER_TEMP/meta-rust-bench/actual.tsv"
+      - name: Run original Node implementation
+        run: node experiments/rust-benchmark/node.cjs bench | tee "$RUNNER_TEMP/meta-rust-bench/node-result.json"
+      - name: Report comparable samples and checksum
+        run: |
+          python3 - "$RUNNER_TEMP/meta-rust-bench" <<'PY'
+          import json, pathlib, sys
+          p=pathlib.Path(sys.argv[1])
+          r=json.loads((p/'rust-result.json').read_text())
+          n=json.loads((p/'node-result.json').read_text())
+          assert r['checksum']==n['checksum'], (r['checksum'],n['checksum'])
+          assert (r['iterations'],r['samples'],r['warmup'])==(n['iterations'],n['samples'],n['warmup'])
+          result=f"Exact output and timed checksums match. Median per 8 batches: Node {n['median_ms']:.3f} ms; Rust {r['median_ms']:.3f} ms; Node/Rust ratio {n['median_ms']/r['median_ms']:.2f}x."
+          print(result)
+          import os
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              print(result,file=f)
+              print("\nThis compares a local course-progress calculation, not webpage load time or a full Rust rewrite.",file=f)
+          PY
