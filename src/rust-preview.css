@@ -1,0 +1,12 @@
+/* A quiet experimental marker; the rest of the site uses its real Meta design. */
+.rust-trial-label {
+  position: relative;
+  z-index: 1;
+  padding: 5px 12px;
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.4;
+  letter-spacing: .025em;
+  color: inherit;
+  opacity: .78;
+}
