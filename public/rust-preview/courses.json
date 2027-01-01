@@ -1,0 +1,1394 @@
+[
+  {
+    "languageId": "python",
+    "title": "Python: from first print to tested programs",
+    "description": "Learn readable Python through calculations, collections, functions, defensive input handling, and tested data summaries.",
+    "lessons": [
+      {
+        "id": "print-your-first-line",
+        "title": "Send a message to the console",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "Python reads instructions from top to bottom. print() sends a value to the console; quotation marks make the enclosed characters a text value (str). Each call normally ends its output with a new line."
+      },
+      {
+        "id": "variables-and-arithmetic",
+        "title": "Calculate with named values",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "An assignment gives a value a name. Reusing the name reads its current value. Python can do arithmetic with numeric values; parentheses control ordering, and updating a variable replaces its earlier value."
+      },
+      {
+        "id": "strings-and-formatting",
+        "title": "Build readable messages",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "Strings hold text and have methods such as upper(). An f-string begins with f and inserts an expression placed inside braces. This avoids awkward concatenation between text and numbers."
+      },
+      {
+        "id": "boolean-expressions",
+        "title": "Ask true-or-false questions",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "Comparison operators such as ==, >= and < produce Boolean values True or False. Use and when both conditions must hold, or when at least one must hold, and not to reverse a Boolean."
+      },
+      {
+        "id": "conditional-branches",
+        "title": "Choose which instructions run",
+        "level": "beginner",
+        "minutes": 11,
+        "explanation": "An if statement selects a branch when its condition is true. elif checks another condition only if earlier branches failed. else handles the remaining cases. Indentation identifies the instructions belonging to each branch."
+      },
+      {
+        "id": "for-loops-and-range",
+        "title": "Repeat and count",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "A for loop processes each value from an iterable. range(start, stop) produces successive integers starting at start and excluding stop. A running total can accumulate values inside the loop."
+      },
+      {
+        "id": "lists-and-indexes",
+        "title": "Manage a collection of items",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "Lists keep values in order and can grow or shrink. The first position has index 0; -1 selects the last item. append() adds a value and len() returns the number of stored items."
+      },
+      {
+        "id": "dictionaries-and-keys",
+        "title": "Organize values by meaningful keys",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "A dictionary maps unique keys to values. Square brackets can look up a known key, while get(key, default) returns a fallback if the key is absent. Assigning a key creates or replaces its associated value."
+      },
+      {
+        "id": "functions-and-returns",
+        "title": "Extract reusable calculations",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "A function packages a task with def. Parameters receive arguments at the call site. return ends the function and provides a result that can be stored, printed or passed to another function."
+      },
+      {
+        "id": "while-loops",
+        "title": "Repeat until a condition changes",
+        "level": "intermediate",
+        "minutes": 15,
+        "explanation": "A while loop repeats while its condition is true. The body usually changes a variable involved in that condition so the loop can terminate. If the condition is initially false, its body never runs."
+      },
+      {
+        "id": "conversion-and-exceptions",
+        "title": "Handle invalid numeric input",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "Input commonly arrives as a string. int() converts a valid numeric string but raises ValueError when the text is not an integer. A try/except block can catch that expected error and provide a useful fallback. Catch the specific exception that matches the problem."
+      },
+      {
+        "id": "list-comprehensions",
+        "title": "Transform and filter collections",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "A list comprehension builds a new list in the form [expression for item in collection if condition]. Read it in this order: visit each item, keep it only if the condition is true, then calculate the expression. The % operator gives the remainder: number % 2 == 0 means even, while number % 2 != 0 means odd. The ** 2 expression squares a number. The worked example filters odd values and squares them, then shows the equivalent regular loop. For your exercise, adapt the filter to keep even numbers."
+      },
+      {
+        "id": "sorting-with-keys",
+        "title": "Rank records using a selector",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "sorted() returns an ordered copy of an iterable instead of changing the original list. A key function receives each item and returns the value used for comparison. reverse=True changes ascending order into descending order. Python sorting is stable for equal keys."
+      },
+      {
+        "id": "aggregate-records",
+        "title": "Build useful summaries",
+        "level": "advanced",
+        "minutes": 20,
+        "explanation": "Aggregate values by looping over records and accumulating results. A dictionary can store a separate total for each group. get(key, 0) provides an initial zero when a group has not appeared yet; then repeated keys add to their existing totals."
+      },
+      {
+        "id": "testing-and-edge-cases",
+        "title": "Prove calculations behave at boundaries",
+        "level": "advanced",
+        "minutes": 22,
+        "explanation": "Tests describe expected behavior for ordinary and unusual inputs. assert checks a Boolean expression and raises AssertionError when it is false. Include boundaries, invalid data and empty collections so assumptions are tested; use pure functions to make results easy to verify."
+      }
+    ],
+    "capstone": {
+      "title": "Leaderboard report",
+      "description": "Write summarize(players), accepting a list of (name, score_text) pairs. Ignore scores that cannot be converted to integers or are negative. Return the string \"No valid players\" if no valid scores remain. Otherwise rank by descending numeric score, then ascending player name; report the first player, their score, and the integer total. Print the returned string when testing. Run locally with Python 3 and compare your exact outputs below."
+    }
+  },
+  {
+    "languageId": "javascript",
+    "title": "JavaScript: from values to working programs",
+    "description": "Learn the language that powers the web: write expressions, work with data, build reusable functions, and create a tested shopping-cart summary.",
+    "lessons": [
+      {
+        "id": "variables-arithmetic",
+        "title": "Track a changing value",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "A let binding can be reassigned; const prevents reassignment. Numbers support arithmetic. Multiplication happens before addition unless parentheses change the order."
+      },
+      {
+        "id": "strings-templates",
+        "title": "Make useful messages",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "Strings store text. Use backticks for a template literal and interpolate expressions with ${...}. trim removes leading and trailing whitespace; toUpperCase gives a new string."
+      },
+      {
+        "id": "boolean-comparisons",
+        "title": "Express a rule",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "Comparisons produce true or false. Strict equality (===) does not convert operand types. Combine decisions with && (both), || (either), and ! (negation)."
+      },
+      {
+        "id": "condition-branches",
+        "title": "Choose the right branch",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "An if chain executes the first branch whose condition is truthy. else handles remaining cases. Order rules from most specific to general. Use a ternary for a small value choice."
+      },
+      {
+        "id": "loops-counter",
+        "title": "Repeat useful steps",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "A for loop initializes a counter, checks a condition, performs its body, then updates the counter. A while loop repeats as long as its condition is true. Ensure progress towards stopping."
+      },
+      {
+        "id": "arrays-index",
+        "title": "Manage a list of items",
+        "level": "intermediate",
+        "minutes": 10,
+        "explanation": "Arrays hold ordered values. Indexes start at 0. push appends, pop removes the last value, and length reports count. slice creates a new shallow array instead of mutating the original."
+      },
+      {
+        "id": "functions-return",
+        "title": "Build reusable calculations",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "A function packages reusable behavior. Parameters receive arguments each time a function is called. return sends its result back immediately. Default values apply when an argument is omitted or undefined."
+      },
+      {
+        "id": "objects-destructure",
+        "title": "Describe an entity",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "Objects group named properties. Dot notation reads known keys, bracket notation reads computed keys, and destructuring extracts properties into variables. Spread makes a shallow copy."
+      },
+      {
+        "id": "map-filter",
+        "title": "Transform a collection",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "filter keeps items satisfying a predicate; map builds a new array by transforming every item. Both return new arrays and are useful for readable data pipelines."
+      },
+      {
+        "id": "reduce-aggregation",
+        "title": "Combine many values",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "reduce combines elements into an accumulator and returns one value. Supply a starting value to define the accumulator type and handle empty input. Always return the updated accumulator."
+      },
+      {
+        "id": "validate-input",
+        "title": "Reject bad data before using it",
+        "level": "advanced",
+        "minutes": 14,
+        "explanation": "Untrusted values can have unexpected types. Check typeof for primitives, Array.isArray for arrays, and Number.isInteger for whole numbers. Avoid coercion: Number.isInteger(\"3\") is false. Guard before arithmetic."
+      },
+      {
+        "id": "copy-sort",
+        "title": "Sort without corrupting the input",
+        "level": "advanced",
+        "minutes": 15,
+        "explanation": "Array.sort mutates the original and defaults to text ordering. Copy first with slice or spread, then pass a comparator returning a negative, zero, or positive number. A numeric comparator is a - b."
+      },
+      {
+        "id": "unique-data",
+        "title": "Deduplicate values reliably",
+        "level": "advanced",
+        "minutes": 15,
+        "explanation": "A Set stores each value once. Normalize text into a consistent key before storing it to treat variations of the same label as one. For complex records, store a stable key rather than object references."
+      },
+      {
+        "id": "map-grouping",
+        "title": "Group related records by key",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "Map is a key-value collection suited to grouping records. get reads a group, set writes it, and entries provides key-value pairs. Use ?? for a default only when a value is null or undefined."
+      },
+      {
+        "id": "pure-pipelines",
+        "title": "Test a complete data pipeline",
+        "level": "advanced",
+        "minutes": 19,
+        "explanation": "A pure calculation returns results from arguments without editing external state or mutating its inputs. Separate validation, transformation, and aggregation. Test normal, empty, repeated, and malformed inputs."
+      }
+    ],
+    "capstone": {
+      "title": "Build a robust shopping-cart summary",
+      "description": "Write a pure synchronous solve(input) function. Input is an array of records with sku (string), qty (positive integer), and priceCents (nonnegative integer). Clean and normalize each SKU, reject invalid rows, aggregate duplicate keys, and return a JSON report of cart totals and per-SKU totals."
+    }
+  },
+  {
+    "languageId": "typescript",
+    "title": "TypeScript: design safer programs with types",
+    "description": "Learn how annotations, narrowing, generics, and precise data models make JavaScript programs easier to refactor and validate. Finish by writing a typed event processor.",
+    "lessons": [
+      {
+        "id": "type-annotations",
+        "title": "Name the types of values",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "TypeScript adds static checking before JavaScript execution. Annotate bindings with string, number, or boolean. The compiler catches incompatible assignments; annotations are removed from emitted JavaScript."
+      },
+      {
+        "id": "inferred-types",
+        "title": "Let the compiler infer types",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "The compiler can infer from initializers. A let initialized with a number normally has type number, so assigning a string is rejected. Inference reduces redundant annotations without giving up checks."
+      },
+      {
+        "id": "literal-unions",
+        "title": "Limit allowed choices",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "A union uses | to permit members of several types. String literal types describe exact allowed strings, which is useful for statuses and commands. Invalid members are rejected during checking."
+      },
+      {
+        "id": "optional-nullish",
+        "title": "Handle absent properties",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "Use ? on an object property when the field may be absent. Reading an optional property can produce undefined. The nullish fallback ?? applies only for null or undefined, preserving false, zero, and empty strings."
+      },
+      {
+        "id": "arrays-tuples",
+        "title": "Use ordered typed data",
+        "level": "beginner",
+        "minutes": 10,
+        "explanation": "number[] contains any number of numeric elements. A tuple describes a fixed sequence of element types, e.g. [string, number]. Tuple positions have meaning, unlike interchangeable array elements."
+      },
+      {
+        "id": "interfaces-objects",
+        "title": "Model objects explicitly",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "An interface describes the shape that objects must satisfy. A readonly field cannot be assigned through that typed reference. Interfaces support structural typing: what matters is the presence and types of required fields."
+      },
+      {
+        "id": "function-signatures",
+        "title": "Define a safe function contract",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "Function annotations describe accepted arguments and promised return type. Optional parameters may be omitted; a default initializer handles undefined. Return annotations catch accidental mismatches."
+      },
+      {
+        "id": "typeof-narrowing",
+        "title": "Narrow safely before using a value",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "unknown is a safe top type: do not access properties or methods until evidence narrows it. typeof checks primitive runtime types. Unlike any, unknown forces the checker to ensure operations are valid."
+      },
+      {
+        "id": "discriminated-unions",
+        "title": "Separate possible object shapes",
+        "level": "intermediate",
+        "minutes": 15,
+        "explanation": "Use a common literal discriminant such as kind to describe different variants with the same field name. Checking that field narrows to the matching object shape and protects variant-specific properties."
+      },
+      {
+        "id": "generic-functions",
+        "title": "Preserve type relationships",
+        "level": "intermediate",
+        "minutes": 16,
+        "explanation": "Generics introduce type parameters such as T. The caller determines or the compiler infers T, and that type can connect input and output. A generic can preserve a precise value type without using any."
+      },
+      {
+        "id": "keyof-indexed-access",
+        "title": "Read only valid fields",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "keyof T yields a union of permitted property keys. A generic K extends keyof T restricts callers to valid keys, and T[K] expresses the precise type of that particular value."
+      },
+      {
+        "id": "utility-types",
+        "title": "Derive models from existing models",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "Utility types transform object types. Pick<T, K> keeps selected properties; Omit<T, K> removes selected ones; Partial<T> makes all properties optional. They reduce duplicated declarations."
+      },
+      {
+        "id": "runtime-validation",
+        "title": "Check external data before trusting it",
+        "level": "advanced",
+        "minutes": 19,
+        "explanation": "Type annotations and assertions do not validate external JSON. Start with unknown, check object/non-null conditions and fields, then return a type predicate x is T. A correctly implemented predicate narrows successful values."
+      },
+      {
+        "id": "result-unions",
+        "title": "Return predictable success and error states",
+        "level": "advanced",
+        "minutes": 20,
+        "explanation": "A tagged Result<T> makes success and failure explicit. Switch on its discriminant to safely access value or error. The never type represents an impossible remaining variant, useful for catching missing branches in a strict exhaustive switch."
+      },
+      {
+        "id": "typed-processing",
+        "title": "Build a typed immutable data pipeline",
+        "level": "advanced",
+        "minutes": 22,
+        "explanation": "Combine input guards with a well-defined domain model. Maps can track each key once; transforming their values into a fresh sorted array avoids mutation. Test invalid data, empty input, duplicate IDs, and normal progressions."
+      }
+    ],
+    "capstone": {
+      "title": "Build a typed support-ticket event report",
+      "description": "Implement a synchronous pure TypeScript function solve(input: unknown): Report. Input is an array of unknown ticket events. A valid open event is {kind:\"open\",id:string,priority:\"normal\"|\"high\"}; a valid close event is {kind:\"close\",id:string}. Process events in their given order, validate external input before using it, and produce a summary report."
+    }
+  },
+  {
+    "languageId": "html-css",
+    "title": "HTML & CSS: build accessible responsive websites",
+    "description": "Design web pages without JavaScript: start with semantic markup, learn layout and the cascade, and create a responsive, keyboard-friendly resource directory.",
+    "lessons": [
+      {
+        "id": "document-structure",
+        "title": "Write a web document",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "HTML describes content. A document begins with the doctype, followed by html, head for metadata, and body for visible content. The title element names the browser tab; headings in the body name the page."
+      },
+      {
+        "id": "semantic-content",
+        "title": "Organize meaningful sections",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "Use headings in a logical hierarchy and choose semantic elements according to their meaning. main is the primary page content, nav is a navigation landmark, and article is self-contained content. Semantics help assistive technology."
+      },
+      {
+        "id": "links-fragments",
+        "title": "Connect pages and sections",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "Anchor elements use href to identify a destination. Relative URLs refer to paths from the current document. A fragment starting with # targets an element’s unique id in the same page. Make link text describe the destination."
+      },
+      {
+        "id": "images-alt",
+        "title": "Make images meaningful",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "img uses src to load an image and alt to communicate its purpose when unavailable or read by assistive technology. Choose useful alt text for informative images. A purely decorative image should have an empty alt attribute."
+      },
+      {
+        "id": "forms-labels",
+        "title": "Collect information accessibly",
+        "level": "beginner",
+        "minutes": 10,
+        "explanation": "A form groups controls for collecting input. Connect label and input with a matching for and id, and use an appropriate input type. A placeholder is not a replacement for a visible label."
+      },
+      {
+        "id": "selectors-specificity",
+        "title": "Target the correct element",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "CSS rules select HTML elements. A type selector matches tags; .class matches a class; #id matches an ID. For competing normal rules of the same origin, ID selectors outweigh class selectors, which outweigh type selectors."
+      },
+      {
+        "id": "cascade-inheritance",
+        "title": "Resolve competing styles",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "If competing rules have equal specificity and the same origin/importance, the later declaration wins. Properties such as color often inherit from an ancestor when no direct rule overrides them. Margin and border generally do not inherit."
+      },
+      {
+        "id": "box-model",
+        "title": "Measure the actual box",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "A CSS box consists of content, padding, border, and margin. With content-box, width excludes padding and border. With border-box, declared width includes padding and border. Margin remains outside the box."
+      },
+      {
+        "id": "flexbox",
+        "title": "Align rows, columns and space",
+        "level": "intermediate",
+        "minutes": 15,
+        "explanation": "Flexbox arranges items along one main axis. flex-direction defines that axis; justify-content distributes items along it, align-items operates on the cross axis, and gap adds space between items."
+      },
+      {
+        "id": "grid-layout",
+        "title": "Lay out columns and rows",
+        "level": "intermediate",
+        "minutes": 16,
+        "explanation": "CSS Grid works in two dimensions. grid-template-columns defines column tracks. The fr unit shares remaining free space, and repeat reduces repeated track definitions; gap spaces adjacent tracks."
+      },
+      {
+        "id": "media-queries",
+        "title": "Adapt a page to different widths",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "Start with a layout that fits narrow screens. Use @media (min-width: …) to add enhancements at larger widths. Place overrides after base rules and avoid assuming all displays have the same size."
+      },
+      {
+        "id": "focus-keyboard",
+        "title": "Show keyboard users where they are",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "Links and buttons are keyboard-focusable by default. Use :focus-visible for a clear focus indicator when keyboard navigation makes one necessary. Do not remove the focus outline without providing an equally visible alternative."
+      },
+      {
+        "id": "custom-properties",
+        "title": "Create a reusable style system",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "Custom properties start with -- and participate in the cascade. Reference them with var(--name). A fallback like var(--name, blue) applies when the referenced property is missing or invalid as a custom property."
+      },
+      {
+        "id": "responsive-sizing",
+        "title": "Keep media and text within their container",
+        "level": "advanced",
+        "minutes": 19,
+        "explanation": "Use max-width to constrain a large image without stretching a smaller one; height:auto preserves aspect ratio. A responsive content wrapper with width:min(...) or max-width helps maintain readable line lengths. Relative units such as rem scale with text."
+      },
+      {
+        "id": "adaptive-card-layout",
+        "title": "Compose a responsive website section",
+        "level": "advanced",
+        "minutes": 22,
+        "explanation": "An adaptive grid can combine repeat(auto-fit, minmax(...)) to fit as many cards as possible. Set a safe minimum such as min(100%, 16rem), and allow each card to take remaining space. Test narrow and wide layouts and keyboard focus."
+      }
+    ],
+    "capstone": {
+      "title": "Design the Study Studio resource directory",
+      "description": "Build an accessible, responsive learning-directory page with HTML and CSS only. Create semantic header, navigation, main content, three resource cards, a simple email form, and footer. Use CSS layout tools and token-based styling to make it readable at phone and desktop widths, and demonstrate clear keyboard focus. No JavaScript is required."
+    }
+  },
+  {
+    "languageId": "java",
+    "title": "Java: From first program to reliable applications",
+    "description": "Learn the strongly typed JVM language, build classes and collections, handle bad input, and finish with a tested order-processing program. Examples use Java 17 or newer.",
+    "lessons": [
+      {
+        "id": "first-program",
+        "title": "Send a message from main",
+        "level": "beginner",
+        "minutes": 5,
+        "explanation": "Java runs an application from a static main method. A class groups the code; statements inside main execute from top to bottom. System.out.println prints a value followed by a line break. Save a public class named Main in Main.java."
+      },
+      {
+        "id": "typed-variables",
+        "title": "Give data a type and a name",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "A variable has a declared type. int stores whole numbers, double stores floating-point numbers, boolean stores true or false, and String represents text. The compiler prevents assigning an unrelated kind of data to a variable. final makes a variable assignable only once."
+      },
+      {
+        "id": "arithmetic",
+        "title": "Calculate the total",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "Arithmetic expressions use +, -, *, / and %. Multiplication and division execute before addition and subtraction unless parentheses group operations. Two int operands produce integer division, while an explicit double operand preserves the fractional result. The remainder operator % finds the leftover part."
+      },
+      {
+        "id": "strings",
+        "title": "Read and transform text",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "String objects are immutable. Calling trim(), toUpperCase(), or substring() returns a new string; it does not modify the original. Use equals() for text equality rather than ==, which compares object references. Character positions start at zero."
+      },
+      {
+        "id": "decisions",
+        "title": "Choose a path with conditions",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "Use if, else if, and else to express a decision. Conditions evaluate to boolean values. && requires both conditions, || accepts either one, and ! negates. Equality uses == for primitive values, while relational operators compare quantities."
+      },
+      {
+        "id": "loops",
+        "title": "Process repeated work",
+        "level": "intermediate",
+        "minutes": 10,
+        "explanation": "Loops repeat instructions. A for loop groups initialization, condition, and update; while evaluates a condition before each repetition. Keep a running total outside the loop, and update the loop counter so it eventually stops. Use break to exit early and continue to skip the remaining statements in one iteration."
+      },
+      {
+        "id": "arrays",
+        "title": "Store and traverse a group of values",
+        "level": "intermediate",
+        "minutes": 10,
+        "explanation": "Java arrays have a fixed length determined on creation. Each item has the same component type. Index values range from zero to length - 1. The enhanced for loop visits every value without managing indices; an indexed loop is useful for positions or updates."
+      },
+      {
+        "id": "methods",
+        "title": "Extract a calculation into a method",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "Methods group reusable behavior. Parameters describe required inputs, and a return type defines the result. A static method belongs to a class and can be called from static main. Variables declared in a method are local to that method. Return exits the method with its value."
+      },
+      {
+        "id": "classes",
+        "title": "Model real things as objects",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "Classes define fields and behavior. A constructor initializes an object and has the same name as its class. The new expression creates an instance. private fields protect data from direct mutation; public instance methods expose operations. this identifies the current object."
+      },
+      {
+        "id": "array-list",
+        "title": "Build a collection that can grow",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "ArrayList stores a resizable sequence. A generic parameter specifies the element type, such as ArrayList<String>. Unlike arrays, lists expose size(), get(index) and add(value). The Integer reference type wraps int for use in a generic collection."
+      },
+      {
+        "id": "hash-map",
+        "title": "Count and find data by keys",
+        "level": "advanced",
+        "minutes": 15,
+        "explanation": "A HashMap<K,V> associates a key with a value. put writes or replaces the value for a key, get retrieves it, and getOrDefault handles absent keys. Keys are unique according to equals/hashCode; iteration order is not guaranteed. Count occurrences by reading and incrementing the associated value."
+      },
+      {
+        "id": "exceptions",
+        "title": "Recover from invalid data",
+        "level": "advanced",
+        "minutes": 15,
+        "explanation": "Exceptions signal exceptional failures. Integer.parseInt throws NumberFormatException for invalid integer text. Wrap only the operation that may fail in try, catch the expected exception, and return useful feedback. Validate allowed ranges separately: parsing a valid negative number is not a parse error."
+      },
+      {
+        "id": "records",
+        "title": "Represent a value without mutable state",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "Java records concisely describe a data carrier. A record declares components and automatically supplies a constructor, accessor methods, equals, hashCode and toString. Components are final references, although referenced mutable objects may still change. Records are useful for simple domain values and results."
+      },
+      {
+        "id": "streams",
+        "title": "Filter and aggregate a data pipeline",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "Streams describe a pipeline over collections. filter retains elements matching a predicate, map transforms them, mapToInt creates an integer stream, and sum performs a terminal reduction. Intermediate operations are normally lazy until a terminal operation runs. Streams do not automatically modify the original collection."
+      },
+      {
+        "id": "input-parsing",
+        "title": "Parse and validate a complete data row",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "A real program often receives structured text. String.split separates fields using a regular expression; the limit -1 preserves trailing blank fields. Trim each field, validate its shape and ranges, then construct a record only when all checks pass. Store accepted rows in a collection and aggregate them separately from rejected rows."
+      }
+    ],
+    "capstone": {
+      "title": "Inventory order report",
+      "description": "Build a console program that accepts comma-separated order lines (SKU,quantity,unitCents), rejects malformed rows, and prints a deterministic inventory receipt. Combine records, collections, validation, exceptions, loops or streams, and integer arithmetic."
+    }
+  },
+  {
+    "languageId": "c",
+    "title": "C: from a terminal program to safe systems code",
+    "description": "Write explicit, efficient C programs with disciplined control flow, arrays, memory ownership, structured input, and file handling.",
+    "lessons": [
+      {
+        "id": "c-hello",
+        "title": "Meet the C compiler",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "C is compiled: the compiler turns source into an executable. main returns an exit status; zero signals success. printf is declared in stdio.h. A newline escape advances the output to the next line."
+      },
+      {
+        "id": "c-types",
+        "title": "Store numbers with explicit types",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "The declaration gives the compiler a variable type. int holds whole numbers; double represents approximate fractional values. Match printf conversion specifiers to the argument types: %d for int and %f for double. A format precision like %.1f chooses one printed decimal."
+      },
+      {
+        "id": "c-arithmetic",
+        "title": "Calculate and convert safely",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "The type of operands controls division. Two integers divide with truncation toward zero, while converting one operand to double gives fractional division. The remainder operator % works on integers. Never divide by zero."
+      },
+      {
+        "id": "c-branches",
+        "title": "Choose the correct branch",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "Use == to compare and = to assign. An if/else-if chain chooses only the first true condition. && requires both expressions to be nonzero; || requires at least one. Use braces to make branch boundaries explicit."
+      },
+      {
+        "id": "c-counting",
+        "title": "Repeat a known number of times",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "A for loop has initialization, a continuation test, and an update. A common pattern starts i at 0 and continues while i < n. Keep a running total outside the loop so it survives each iteration."
+      },
+      {
+        "id": "c-functions",
+        "title": "Break a calculation into functions",
+        "level": "intermediate",
+        "minutes": 10,
+        "explanation": "A function can receive typed parameters and return a result. C passes arguments by value, so assigning a parameter does not change the caller variable. A declaration or definition must be visible before a call. Keep small calculations free of unrelated I/O."
+      },
+      {
+        "id": "c-arrays",
+        "title": "Process a fixed-size array",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "An array stores same-typed elements contiguously. The first index is zero; a length-three array has indexes 0 to 2. Bounds are not automatically checked in C. In a scope where a is an actual array, sizeof a / sizeof a[0] gives its element count."
+      },
+      {
+        "id": "c-input",
+        "title": "Read and validate terminal input",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "fgets reads into a bounded buffer and returns NULL at EOF or on error. sscanf returns the number of successful conversions. Check the return value before using a parsed variable. For short integer rows, use a four-character numeric field and reject an extra nonspace character; this bounds the conversion and rejects partial numbers. A production reader must also reject truncated lines."
+      },
+      {
+        "id": "c-strings",
+        "title": "Handle text as bounded character arrays",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "A C string is a char sequence ending with a zero byte. strlen counts characters before that terminator. snprintf writes at most the specified number of bytes including the terminator; check its return value to detect truncation or failure."
+      },
+      {
+        "id": "c-records",
+        "title": "Model records using structs",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "A struct groups named fields of different types. Use . to access a member of an actual object. Arrays of structs represent tables of records; designated initializers make the association explicit. Values have their own storage."
+      },
+      {
+        "id": "c-pointers",
+        "title": "Pass an address deliberately",
+        "level": "advanced",
+        "minutes": 15,
+        "explanation": "A pointer holds an address. & obtains the address of an object; * dereferences a valid pointer. To modify a caller variable, accept its address and dereference the pointer. A const-qualified pointee prevents mutation through that pointer. Check optional pointers before dereference."
+      },
+      {
+        "id": "c-heap",
+        "title": "Own dynamic memory safely",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "malloc allocates storage at runtime or returns NULL. Check the count before multiplication, check allocation success, initialize values before reading, and release each allocation exactly once with free. Pointers become invalid for that object after free."
+      },
+      {
+        "id": "c-files",
+        "title": "Read records from a file",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "fopen can fail and returns NULL. Read short rows line-by-line with fgets, use bounded conversions and reject extra tokens, and close every successfully opened stream. EOF is not an error by itself, but ferror allows you to detect a read failure. Keep file ownership explicit."
+      },
+      {
+        "id": "c-numeric-validation",
+        "title": "Reject invalid numbers at the boundary",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "strtol returns a long and provides an end pointer. Set errno to zero; reject no digits, ERANGE, disallowed trailing text, and values outside your target range before converting. This avoids silently accepting partial or overflowing input."
+      },
+      {
+        "id": "c-sort-aggregate",
+        "title": "Sort and summarize records",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "qsort accepts a base address, count, item size and comparator. The comparator returns a negative, zero or positive result according to ordering; compare with relational operators instead of subtraction that can overflow. Once sorted, traverse records to compute statistics."
+      }
+    ],
+    "capstone": {
+      "title": "Inventory reporter",
+      "description": "Read a bounded inventory from standard input, validate rows, allocate records, sort by numeric ID, and print low-stock records and an exact total. Compile locally with cc -std=c11 -Wall -Wextra inventory.c -o inventory. Run the supplied cases, paste your observed output, and compare. This playground does not execute C or certify your source."
+    }
+  },
+  {
+    "languageId": "cpp",
+    "title": "C++: modern, type-safe programs",
+    "description": "Build modern C++17 programs from streams and values through standard containers, RAII, generic algorithms, error handling and a real reporting tool.",
+    "lessons": [
+      {
+        "id": "cpp-streams",
+        "title": "Print using standard streams",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "C++ provides formatted and type-safe output streams. std::cout is declared in iostream. The insertion operator << inserts values into the stream and returns it so you can chain insertions. Use a newline when you just need a line break."
+      },
+      {
+        "id": "cpp-types",
+        "title": "Use explicit values and type deduction",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "C++ variables have a type known at compile time. auto deduces the type from its initializer, not dynamically. const prevents reassignment. Integer division truncates; cast to double when a fractional result is intended."
+      },
+      {
+        "id": "cpp-conditions",
+        "title": "Apply rules to values",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "if tests a boolean condition. Use == for equality, != for inequality, and && or || to combine tests. else if can classify a value into mutually exclusive ranges. Put the strictest conditions first."
+      },
+      {
+        "id": "cpp-loops",
+        "title": "Accumulate with loops",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "Use for when a repetition count is known and while when continuation depends on a condition. ++i increments i. break exits the closest loop and allows execution after it. Keep loop progress explicit to avoid an accidental infinite loop."
+      },
+      {
+        "id": "cpp-functions",
+        "title": "Package behavior in functions",
+        "level": "beginner",
+        "minutes": 10,
+        "explanation": "A function defines a typed interface with parameters and a return type. Overloading permits the same name for different parameter signatures. Return type alone cannot distinguish overloads. Small pure functions are easy to test."
+      },
+      {
+        "id": "cpp-strings",
+        "title": "Own and inspect text with std::string",
+        "level": "intermediate",
+        "minutes": 11,
+        "explanation": "std::string owns its character storage and manages resizing. Indexing starts at zero; at checks bounds and throws for invalid positions. getline reads a whole line, including spaces, and its stream result must be checked. substr returns a new string segment."
+      },
+      {
+        "id": "cpp-vectors",
+        "title": "Work with a growing collection",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "std::vector owns a contiguous, resizable sequence. push_back appends; size reports element count. A range-for iterates over elements directly and avoids manual indexing. Appending may reallocate, invalidating references and iterators to elements."
+      },
+      {
+        "id": "cpp-references",
+        "title": "Avoid needless copies with references",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "A reference aliases an existing object. const T& avoids copying and prevents modification through the reference. T& is suitable for deliberate mutation. A reference cannot safely outlive the referred-to object."
+      },
+      {
+        "id": "cpp-classes",
+        "title": "Protect an object’s invariants",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "Classes bundle state and behavior. Keep internal state private and expose operations that uphold its rules. Constructor initialization lists initialize members directly; const member functions can inspect state without changing it."
+      },
+      {
+        "id": "cpp-raii",
+        "title": "Let object lifetime manage resources",
+        "level": "intermediate",
+        "minutes": 15,
+        "explanation": "Resource Acquisition Is Initialization ties ownership to object lifetime. A unique_ptr automatically releases its object when destroyed; make_unique constructs and owns it safely. Unique ownership is transferred by moving, not copying. Prefer values or standard containers when dynamic ownership is unnecessary."
+      },
+      {
+        "id": "cpp-algorithms",
+        "title": "Sort and filter with standard algorithms",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "The standard algorithms library applies generic operations to ranges. std::sort expects a strict weak ordering, so use < rather than <=. A lambda can express a small predicate; count_if returns how many elements satisfy it. Prefer these algorithms to error-prone custom loops."
+      },
+      {
+        "id": "cpp-maps",
+        "title": "Aggregate values by key",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "std::map associates unique keys with values in sorted-key order. operator[] creates a value-initialized entry if absent; find lets you look up without insertion. Structured bindings make traversing key-value pairs readable."
+      },
+      {
+        "id": "cpp-optional",
+        "title": "Represent a missing result clearly",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "std::optional<T> represents a value or no value without an error sentinel. Test the optional before dereferencing it. value_or provides a default when absent; do not silently hide invalid input if the caller needs to distinguish it."
+      },
+      {
+        "id": "cpp-io",
+        "title": "Parse entire records safely",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "A line-based parser separates record boundaries from token extraction. istringstream extracts typed fields from a line. Check extraction, enforce ranges and reject unexpected extra tokens. Use an optional record to report invalid input without relying on exceptions for ordinary validation failures."
+      },
+      {
+        "id": "cpp-reporting",
+        "title": "Build a generic reporting pipeline",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "A function template expresses an algorithm over types. Prefer const references for read-only collections. std::accumulate combines successive elements, and its initial value influences the result type. With validated bounds, aggregate in a sufficiently wide integer type."
+      }
+    ],
+    "capstone": {
+      "title": "Category expense analyzer",
+      "description": "Create a command-line C++17 program that validates purchase entries, aggregates integer cents by category, ranks the totals, and reports the overall amount. Compile locally with c++ -std=c++17 -Wall -Wextra report.cpp -o report. Run every test and record output. The course playground provides self-check test cases, not a C++ compiler."
+    }
+  },
+  {
+    "languageId": "csharp",
+    "title": "C# and .NET: Build a practical desktop-ready foundation",
+    "description": "Work through modern C# console programs, types, collections, classes, pattern matching, error handling and LINQ. Challenge yourself with a cumulative expense tracker. Examples use .NET 8 and C# 12.",
+    "lessons": [
+      {
+        "id": "console-output",
+        "title": "Run your first .NET program",
+        "level": "beginner",
+        "minutes": 5,
+        "explanation": "A modern C# console project can use top-level statements in Program.cs; the compiler creates the entry point. Console.WriteLine writes a value and a newline, while Console.Write writes without a newline. The standard dotnet new console and dotnet run commands create and run a local project."
+      },
+      {
+        "id": "values",
+        "title": "Choose the right value type",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "C# is statically typed. int stores signed integers, bool stores a logical value, string stores text, and decimal is useful for exact base-10 amounts. var infers a type from its initializer at compile time: it does not turn a variable into a dynamic value. const requires a compile-time constant."
+      },
+      {
+        "id": "interpolation",
+        "title": "Create readable messages",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "An interpolated string starts with $ and accepts expressions inside braces. String methods such as Trim, ToUpperInvariant and Contains return useful results without changing the original string. C# method names are case sensitive. Use invariant case conversion for stable examples across cultures."
+      },
+      {
+        "id": "branching",
+        "title": "Choose an action",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "Use if and else with boolean expressions. Compare numbers using >, >=, ==, != and other comparison operators. && requires both operands; || requires either. A conditional operator, condition ? whenTrue : whenFalse, chooses one of two expressions."
+      },
+      {
+        "id": "nullability",
+        "title": "Accept missing values safely",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "Some values may be missing. int? permits an integer or null; string? explicitly allows a nullable reference. The null-coalescing operator ?? selects a fallback when its left operand is null. The null-conditional operator ?. accesses a member only if the object is present. Avoid dereferencing null."
+      },
+      {
+        "id": "iteration",
+        "title": "Repeat work without duplication",
+        "level": "intermediate",
+        "minutes": 10,
+        "explanation": "A for loop is useful when indices matter. foreach enumerates the elements of a collection directly. Update accumulators inside the loop, while initializing them outside. break exits a loop; continue skips the current iteration. Do not modify a List structurally while enumerating it with foreach."
+      },
+      {
+        "id": "list",
+        "title": "Manage a growing list",
+        "level": "intermediate",
+        "minutes": 11,
+        "explanation": "List<T> is a resizable generic collection. Add appends, Insert places a value at an index, and RemoveAt removes a value by position. Count is the current number of items. Array indexing and list indexing both start at zero; lists can grow without creating a new array yourself."
+      },
+      {
+        "id": "methods",
+        "title": "Write reusable calculations",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "A method specifies parameter types and a return type. Local functions can be declared in top-level programs. A static local function does not capture local variables from its enclosing scope. Returning a result lets callers test and combine behavior without relying on console output."
+      },
+      {
+        "id": "objects",
+        "title": "Keep behavior beside its data",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "Classes describe objects with state and behavior. Auto-properties generate storage automatically. A get-only property initialized by a constructor prevents direct replacement by callers, while private set allows the class to update a property. Call methods on the particular instance whose state you want to change."
+      },
+      {
+        "id": "switch",
+        "title": "Map a status to its message",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "An enum declares a set of named underlying integral values. Use switch expressions to map an input to an output, with patterns and a fallback arm _. This makes an explicit list of cases easier to read and reduces repeated conditional chains. A default arm can handle an unknown enum value."
+      },
+      {
+        "id": "dictionary",
+        "title": "Summarize information by a key",
+        "level": "advanced",
+        "minutes": 15,
+        "explanation": "A Dictionary maps unique keys to values. Assigning through the indexer creates or replaces a value. TryGetValue safely reports whether a key exists and supplies its value through an out parameter. Choose an appropriate comparer when text matching must be case-insensitive."
+      },
+      {
+        "id": "safe-parsing",
+        "title": "Make user input safe",
+        "level": "advanced",
+        "minutes": 15,
+        "explanation": "TryParse returns true if conversion succeeds and false if it fails, without throwing for ordinary invalid input. The out parameter holds the converted result on success. Validate ranges after parsing. Specify CultureInfo.InvariantCulture when numeric text must use a fixed format regardless of local settings."
+      },
+      {
+        "id": "records",
+        "title": "Build compact data values",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "A positional record class declares data properties and supplies value-based equality. A with expression creates a copy with specified changes instead of mutating the original. Copying is shallow, so shared mutable references can still change. Use records for clear data entries or operation results."
+      },
+      {
+        "id": "linq",
+        "title": "Query and aggregate collections",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "LINQ expresses collection operations using queryable methods. Where filters, Select transforms, GroupBy forms groups based on a key, and Sum aggregates numbers. Many query stages are deferred until enumerated. Use ToList to materialize a snapshot and OrderBy with a comparer for predictable results."
+      },
+      {
+        "id": "expense-import",
+        "title": "Import rows and produce a reliable summary",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "Parse individual input lines into domain records, reject rows that do not follow the format or have invalid ranges, and aggregate only accepted records. Normalize the input fields in one place. Sort output keys explicitly rather than depending on a dictionary enumeration order. Keep parsing and reporting separate for easier testing."
+      }
+    ],
+    "capstone": {
+      "title": "Personal expense ledger",
+      "description": "Write a .NET console expense report that processes category|cents input lines, rejects invalid rows, and summarizes spending by category. Use typed data records, safe parsing, a dictionary or LINQ grouping, and deterministic output."
+    }
+  },
+  {
+    "languageId": "go",
+    "title": "Go: Practical programs, explicit errors and dependable tools",
+    "description": "Learn Go’s simple syntax, zero values, functions, slices, maps, structs, interfaces and error handling. Finish with a robust command-line stock movement report. Examples target Go 1.22 or newer.",
+    "lessons": [
+      {
+        "id": "hello-go",
+        "title": "Run a small Go executable",
+        "level": "beginner",
+        "minutes": 5,
+        "explanation": "An executable Go program belongs to package main and has a function main with no parameters or result. Packages provide reusable functionality; import \"fmt\" makes formatted I/O available. fmt.Println prints values separated by spaces and adds a newline. Run a local program with go run main.go."
+      },
+      {
+        "id": "zero-values",
+        "title": "Store values without guessing types",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "var declares a variable with an explicit type or inferred initializer. Inside functions, := declares and initializes a variable with its inferred type. Values without initialization receive their zero value: 0 for numbers, false for bool, and \"\" for strings. := must introduce at least one new variable in the current scope."
+      },
+      {
+        "id": "numbers",
+        "title": "Use correct numeric operations",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "Go’s int arithmetic uses integer division when both operands are integers. The % operator returns a remainder. Arithmetic does not implicitly mix differently typed numeric variables; use an explicit conversion such as float64(total) when a fractional division is needed. Parentheses control evaluation order."
+      },
+      {
+        "id": "strings-runes",
+        "title": "Handle text as bytes and characters",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "A Go string holds bytes, typically UTF-8 text. len(s) returns the byte count, not necessarily the number of Unicode code points. A range loop over a string yields byte offsets and runes. The unicode/utf8 package can count runes; strings.TrimSpace removes surrounding Unicode whitespace."
+      },
+      {
+        "id": "control-flow",
+        "title": "Make a decision without extra parentheses",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "Go conditions must evaluate to bool. if does not require parentheses around its condition, but blocks always require braces. An if or switch can contain a short initializer with local scope. switch cases normally do not fall through; use logical operators &&, || and ! for compound decisions."
+      },
+      {
+        "id": "for-range",
+        "title": "Loop with one flexible keyword",
+        "level": "intermediate",
+        "minutes": 10,
+        "explanation": "Go uses for for all loop forms: three-clause counting loops, condition-only loops, and infinite loops. range over a slice yields its index and value. Use _ to intentionally ignore one returned value. continue moves to the next iteration; break exits the loop."
+      },
+      {
+        "id": "slices",
+        "title": "Work with resizable sequences",
+        "level": "intermediate",
+        "minutes": 11,
+        "explanation": "A slice is a view onto an underlying array with a length and capacity. append returns a slice that may point to a new backing array, so assign its result. Slicing uses half-open positions, a[start:end]. Two slices can share backing storage; modifying an element through one may change the other."
+      },
+      {
+        "id": "functions",
+        "title": "Return multiple results",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "Functions declare parameter and result types. Go can return more than one value, often a useful result and a success indicator or error. Callers normally assign both. Prefer clear early returns for failed validation instead of magic values that might also be valid."
+      },
+      {
+        "id": "maps",
+        "title": "Index information by a key",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "Maps store key-value pairs. make(map[K]V) allocates a ready-to-write map. An absent key lookup yields the value type’s zero value; use value, ok := m[key] to distinguish an absent entry from a stored zero. Map traversal order is unspecified, so sort keys when order matters."
+      },
+      {
+        "id": "structs-methods",
+        "title": "Group related data and behavior",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "A struct groups named fields. A method can be declared with a receiver of a struct type. A value receiver operates on a copy, while a pointer receiver can modify the original object. A composite literal such as Counter{Value: 3} creates a struct value with named fields."
+      },
+      {
+        "id": "errors",
+        "title": "Report failures without exceptions",
+        "level": "advanced",
+        "minutes": 15,
+        "explanation": "Go functions usually return error explicitly. A nil error indicates success, and callers should check err != nil before using the result. strconv.Atoi converts a string to int and returns a conversion error on bad input. fmt.Errorf can add contextual text, and %w wraps an existing error so its cause can be inspected."
+      },
+      {
+        "id": "interfaces",
+        "title": "Write functions against a behavior",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "An interface describes a method set. Types satisfy interfaces implicitly when their method sets match. Functions accepting interfaces can work with different implementations; io.Reader, for example, supports files, network streams, and in-memory strings. Keep interfaces small and define the behavior the caller actually needs."
+      },
+      {
+        "id": "sorting",
+        "title": "Produce deterministic reports",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "Map iteration order is deliberately unspecified. To produce stable output, collect keys into a slice, sort it with sort.Strings, then look up values in sorted order. sort.Slice can sort arbitrary slices using a less function; comparisons must define a consistent ordering."
+      },
+      {
+        "id": "scanner",
+        "title": "Read one record at a time",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "bufio.Scanner reads tokens from an io.Reader; its default split function reads lines. Scan advances to the next token and Text returns its string. When Scan returns false, check scanner.Err() to distinguish normal EOF from a read failure. Parse each row independently so invalid data does not hide later valid data."
+      },
+      {
+        "id": "movement-records",
+        "title": "Parse, aggregate and test an input stream",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "Combine struct data, error values, text parsing, maps and ordered output in a small pipeline. Split each line into fields, trim and validate the domain values, and parse numeric changes before updating the state. Separate parsing from reporting to make both testable using strings.NewReader."
+      }
+    ],
+    "capstone": {
+      "title": "Warehouse stock movement report",
+      "description": "Design a Go console tool that reads comma-separated SKU and signed quantity movements, validates every row, combines net quantities by SKU, and reports rejected lines and net movement. Exercise slices, maps, structs, errors, io.Reader, scanner and sorting."
+    }
+  },
+  {
+    "languageId": "rust",
+    "title": "Rust: ownership-first systems programming",
+    "description": "Learn Rust control flow, ownership and borrowing, safe collections, expressive types, explicit error handling, and iterator-driven data processing.",
+    "lessons": [
+      {
+        "id": "rust-hello",
+        "title": "Your first Rust program",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "Rust programs begin in fn main. The println! macro accepts a format string; braces format the values that follow. Cargo can create, build and run a Rust package. Rust’s compiler checks types before execution."
+      },
+      {
+        "id": "rust-bindings",
+        "title": "Bind values and change them deliberately",
+        "level": "beginner",
+        "minutes": 7,
+        "explanation": "let declares an immutable binding by default. let mut allows reassignment of the same binding. Shadowing with another let introduces a new binding. Type annotations such as i32 clarify what kind of number is needed."
+      },
+      {
+        "id": "rust-arithmetic",
+        "title": "Calculate with explicit numeric types",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "Rust makes numeric conversions explicit. Integer division truncates toward zero, and % yields the remainder. as converts scalar numeric types; use checked_add to detect arithmetic overflow without panicking. A checked operation returns Some(value) or None."
+      },
+      {
+        "id": "rust-branches",
+        "title": "Choose values with expressions",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "if and match can be expressions that produce values. Every alternative must produce a compatible type. match is exhaustive; _ catches otherwise unlisted cases. Guards can refine a match arm."
+      },
+      {
+        "id": "rust-loops",
+        "title": "Loop over ranges and accumulate",
+        "level": "beginner",
+        "minutes": 10,
+        "explanation": "A half-open range 0..n excludes n; 0..=n includes it. for iterates items from an iterator. while repeats while a boolean condition holds. loop repeats until break or another exit; it can even yield a value via break expression."
+      },
+      {
+        "id": "rust-functions",
+        "title": "Write small typed functions",
+        "level": "intermediate",
+        "minutes": 11,
+        "explanation": "A function signature describes parameter types and the result type after ->. The last expression without a semicolon is the implicit return value. A return statement can return early. Separate pure calculations from I/O to make them testable."
+      },
+      {
+        "id": "rust-ownership",
+        "title": "Understand ownership and moves",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "A value has an owner and is dropped when that owner’s scope ends. Assigning an owned String to another binding moves ownership; using the old binding afterward is rejected. Copy types such as i32 copy instead. Explicit clone duplicates owned data when needed."
+      },
+      {
+        "id": "rust-borrowing",
+        "title": "Borrow without giving up ownership",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "A reference borrows an object without taking ownership. &T provides shared read-only access; &mut T enables exclusive mutation. Rust prevents overlapping mutable and shared borrows to the same value while they are active. References must not outlive their referents."
+      },
+      {
+        "id": "rust-vectors",
+        "title": "Use a safe, resizable collection",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "Vec<T> owns a contiguous growable collection. push appends when the vector is mutable. get(index) safely returns Option<&T> rather than panicking for invalid indexes. A borrowed iteration such as for x in &values leaves ownership intact."
+      },
+      {
+        "id": "rust-utf8",
+        "title": "Handle UTF-8 text correctly",
+        "level": "intermediate",
+        "minutes": 15,
+        "explanation": "Rust strings are UTF-8. len returns bytes, which may differ from the count of Unicode scalar values returned by chars().count(). Arbitrary integer indexing is not supported because a byte index may split a code point. Prefer character iteration; &str is a borrowed text slice."
+      },
+      {
+        "id": "rust-data-types",
+        "title": "Model domain states with structs and enums",
+        "level": "advanced",
+        "minutes": 16,
+        "explanation": "A struct holds related named fields; an enum represents one of several typed variants. Use match to handle every state. An enum variant may carry different data, preventing invalid combinations that would otherwise need flags and sentinel values."
+      },
+      {
+        "id": "rust-results",
+        "title": "Propagate recoverable errors",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "Option represents possible absence; Result represents success or failure with an error value. The ? operator returns early on Err (or None in an Option-returning context). Use a Result-returning function to validate and parse input without unwrap panics."
+      },
+      {
+        "id": "rust-maps",
+        "title": "Count values by key",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "HashMap associates unique keys with values but does not guarantee iteration order. entry(key).or_insert(default) gets a mutable value reference and inserts a default only when absent. For deterministic output, sort collected entries by key before printing."
+      },
+      {
+        "id": "rust-iterators",
+        "title": "Compose transformations with iterators",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "Iterator adaptors such as filter and map are lazy, composing operations without materializing intermediate collections. A terminal operation such as collect or sum consumes the iterator. Borrow with iter or consume with into_iter depending on ownership needs."
+      },
+      {
+        "id": "rust-io-errors",
+        "title": "Read lines and preserve error information",
+        "level": "advanced",
+        "minutes": 19,
+        "explanation": "BufRead::lines yields Result<String, io::Error> for each line. Handle possible I/O failures, then parse structured content with a Result-returning function. Only emit a completed report after validation succeeds, so partial input cannot masquerade as a valid report."
+      }
+    ],
+    "capstone": {
+      "title": "Study-session analytics",
+      "description": "Create a Rust terminal program that parses study session records, validates every row, aggregates minutes for each subject, then prints a sorted focus report and total. Compile locally with rustc --edition=2021 report.rs -o report or use cargo run. Run the supplied cases and compare the actual output. This playground is a self-check, not a browser-based Rust compiler."
+    }
+  },
+  {
+    "languageId": "sql",
+    "title": "SQL with SQLite: practical data questions",
+    "description": "Query real records in SQLite, from selecting and filtering rows through joins, aggregated reports, window ranking, and safe transactions.",
+    "lessons": [
+      {
+        "id": "select-first-result",
+        "title": "Ask SQLite for a value",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "SQL describes what result you want. SQLite can evaluate expressions with a SELECT even without a table. Text literals use single quotes; numeric values are not quoted. A semicolon terminates a statement. This course uses SQLite 3 syntax."
+      },
+      {
+        "id": "tables-and-projection",
+        "title": "Choose columns from a table",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "A table holds rows of data; each named column stores a property of those rows. FROM names the source table, while the SELECT list chooses which columns are returned. CREATE TABLE and INSERT below simply prepare a practice dataset."
+      },
+      {
+        "id": "filter-with-where",
+        "title": "Find only matching records",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "WHERE filters before rows are returned. Comparisons include =, < and >=. Combine predicates with AND or OR, using parentheses when needed to clarify evaluation order. Text comparison uses single-quoted literals."
+      },
+      {
+        "id": "order-and-limit",
+        "title": "Rank and limit results",
+        "level": "beginner",
+        "minutes": 10,
+        "explanation": "Results have no guaranteed order unless you use ORDER BY. ASC orders from low to high and DESC from high to low. LIMIT restricts the number of returned rows after ordering; adding a tie-break column makes the chosen rows deterministic."
+      },
+      {
+        "id": "distinct-and-aliases",
+        "title": "Clean up repeated values",
+        "level": "beginner",
+        "minutes": 11,
+        "explanation": "DISTINCT eliminates duplicate result rows based on all selected columns. An alias introduced with AS labels a result column without renaming the underlying table column. When selecting a single column, DISTINCT can return the unique values in that column."
+      },
+      {
+        "id": "aggregate-functions",
+        "title": "Summarize an entire table",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "An aggregate combines a set of rows into one value. COUNT(*) counts rows; COUNT(column) counts non-NULL entries in that column. SUM(), AVG(), MIN() and MAX() ignore NULL values when calculating. SUM on an empty set returns NULL."
+      },
+      {
+        "id": "group-and-having",
+        "title": "Summarize and filter groups",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "GROUP BY partitions rows into groups that share key values. Aggregates in the SELECT list then produce one value per group. WHERE filters individual source rows before grouping; HAVING filters whole groups after aggregation."
+      },
+      {
+        "id": "inner-join-relations",
+        "title": "Combine closely related tables",
+        "level": "intermediate",
+        "minutes": 15,
+        "explanation": "Relational tables often connect through identifiers. JOIN combines matching rows from two sources; ON describes the matching condition. Use qualified names such as customers.id to distinguish columns with the same name. INNER JOIN includes only matches."
+      },
+      {
+        "id": "left-join-and-null",
+        "title": "Keep rows even when data is missing",
+        "level": "intermediate",
+        "minutes": 16,
+        "explanation": "LEFT JOIN preserves every row from the left source. When no matching row exists, the right-side columns are NULL. NULL means missing or unknown; use IS NULL instead of = NULL. COALESCE returns the first non-NULL expression."
+      },
+      {
+        "id": "create-and-change-data",
+        "title": "Write and update rows carefully",
+        "level": "intermediate",
+        "minutes": 16,
+        "explanation": "INSERT adds rows; UPDATE changes existing matching rows. A WHERE clause on UPDATE is crucial: without it, every row is updated. Prefer explicitly named columns for INSERT so the query remains understandable when schema order changes."
+      },
+      {
+        "id": "case-expressions",
+        "title": "Classify values inside a query",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "CASE is an expression that returns one value per row. WHEN clauses are checked in order, THEN supplies the chosen value, and ELSE is the fallback. Combining CASE with SUM lets you implement conditional counts or totals."
+      },
+      {
+        "id": "common-table-expressions",
+        "title": "Break a query into readable steps",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "A common table expression (CTE) is a named query used by a following statement. WITH assigns temporary result names and can chain several stages. CTEs make complex queries easier to explain without permanently creating tables."
+      },
+      {
+        "id": "subqueries-and-exists",
+        "title": "Filter using another result",
+        "level": "advanced",
+        "minutes": 19,
+        "explanation": "A subquery is a SELECT inside another statement. A scalar subquery returns one value, useful for comparisons against an aggregate. EXISTS tests whether a subquery finds at least one row. A correlated subquery can refer to a column from its outer row."
+      },
+      {
+        "id": "window-ranking",
+        "title": "Rank without losing detail",
+        "level": "advanced",
+        "minutes": 22,
+        "explanation": "Window functions compute results over related rows without collapsing them into grouped output. OVER defines the window and ordering. DENSE_RANK assigns equal ranks to equal sort values and leaves no gaps; use an outer ORDER BY for a stable display order."
+      },
+      {
+        "id": "transactions-and-constraints",
+        "title": "Make safe, consistent updates",
+        "level": "advanced",
+        "minutes": 23,
+        "explanation": "A transaction groups changes so they can be committed together or undone. BEGIN starts a transaction, COMMIT makes its changes durable, and ROLLBACK discards its uncommitted changes. Constraints such as PRIMARY KEY, NOT NULL and CHECK protect basic data invariants."
+      }
+    ],
+    "capstone": {
+      "title": "Customer spending report",
+      "description": "Write a SQLite query against customers(id, name) and orders(id, customer_id, amount_cents, status). Keep every customer, and count only orders whose status is completed. Compute completed_count, total_cents (use 0 when there are no completed orders), and spending_place (dense rank ordered by total_cents descending). Return four columns in this order: customer name, completed_count, total_cents, spending_place. Sort rows by spending_place then name ascending. For each case, use a fresh SQLite database with the starter schema, insert the specified rows, and run your query; record rows separated with | and a newline between rows. The visible starter is schema only plus a query placeholder. Replace the TODO with your report."
+    }
+  },
+  {
+    "languageId": "ruby",
+    "title": "Ruby: expressive programs and objects",
+    "description": "Build Ruby programs with idiomatic strings, blocks, Enumerable collections, defensive parsing, classes, and compact reporting.",
+    "lessons": [
+      {
+        "id": "puts-and-irb",
+        "title": "Meet Ruby in the terminal",
+        "level": "beginner",
+        "minutes": 6,
+        "explanation": "Ruby executes statements in order. puts prints a value followed by a newline; print does not automatically add one. Write text inside matching quotes. IRB is Ruby’s interactive shell and is useful for trying small snippets."
+      },
+      {
+        "id": "ruby-numbers-and-assignment",
+        "title": "Calculate a purchase",
+        "level": "beginner",
+        "minutes": 8,
+        "explanation": "Ruby variables are assigned with =. Numeric literals can be Integer or Float. Dividing two integers gives an integer result, whereas using a Float produces fractional division. Multiplication uses * and addition uses +."
+      },
+      {
+        "id": "ruby-string-methods",
+        "title": "Interpolate a friendly message",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "Double-quoted strings support expression interpolation using #{...}. String methods such as capitalize, downcase and strip return transformed values. Single quotes generally keep interpolation syntax literal."
+      },
+      {
+        "id": "truthiness-and-comparison",
+        "title": "Use Ruby’s true and false values",
+        "level": "beginner",
+        "minutes": 9,
+        "explanation": "Ruby comparisons use ==, < and >=. Only false and nil are falsey; 0 and empty strings are truthy. Use && to require both truthy operands, || to find a truthy operand, and ! to invert truthiness."
+      },
+      {
+        "id": "ruby-branches",
+        "title": "Choose among outcomes",
+        "level": "beginner",
+        "minutes": 11,
+        "explanation": "Ruby writes if…elsif…else/end to choose a branch. A case expression is convenient when comparing an expression against several when alternatives. Conditions are evaluated in order, and only the first matching branch is selected."
+      },
+      {
+        "id": "arrays-and-ranges",
+        "title": "Select elements and slices",
+        "level": "intermediate",
+        "minutes": 12,
+        "explanation": "Arrays keep values in order and accept zero-based or negative indexes. A range such as 1..3 includes both ends while 1...3 excludes the last. Array slices return a selected part of the collection."
+      },
+      {
+        "id": "ruby-hashes-and-symbols",
+        "title": "Name fields in a record",
+        "level": "intermediate",
+        "minutes": 13,
+        "explanation": "Hashes map unique keys to associated values. Symbols such as :name are commonly used as record keys. In a literal, name: \"Ada\" is shorthand for :name => \"Ada\". fetch(key, default) returns a supplied fallback if the key is absent."
+      },
+      {
+        "id": "blocks-and-each",
+        "title": "Iterate Ruby-style",
+        "level": "intermediate",
+        "minutes": 14,
+        "explanation": "Ruby methods often take a block. each calls its block once for every element; vertical bars name block parameters. Use an accumulator outside the block if the goal is to compute a total."
+      },
+      {
+        "id": "ruby-methods-keyword-args",
+        "title": "Design reusable methods",
+        "level": "intermediate",
+        "minutes": 15,
+        "explanation": "Define methods using def and end. The final evaluated expression is returned implicitly unless an explicit return exits earlier. Keyword arguments such as tax: 0 make call sites clearer and can provide defaults."
+      },
+      {
+        "id": "enumerable-map-select",
+        "title": "Create new filtered and transformed lists",
+        "level": "intermediate",
+        "minutes": 15,
+        "explanation": "Enumerable gives array-like collections powerful operations. select retains elements when a block is truthy. map transforms every retained value. Both return new arrays; chaining them makes a multi-step transformation readable."
+      },
+      {
+        "id": "strict-parsing-and-rescue",
+        "title": "Reject malformed data",
+        "level": "advanced",
+        "minutes": 17,
+        "explanation": "When a numeric string must be valid, use Integer(text, 10). It raises ArgumentError for invalid integer text; rescue ArgumentError provides a controlled fallback. Unlike to_i, strict conversion does not quietly turn malformed input into zero."
+      },
+      {
+        "id": "grouping-records",
+        "title": "Group a receipt’s lines",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "group_by returns a hash mapping a computed key to arrays of matching items. Each item stays in its original group order. Combining group_by with map or sum lets you turn detailed records into compact reports."
+      },
+      {
+        "id": "sort-by-composite-keys",
+        "title": "Order reports predictably",
+        "level": "advanced",
+        "minutes": 18,
+        "explanation": "sort_by orders a collection using the value returned by its block. Returning an array gives a composite sort key; Ruby compares the first component, then the next when tied. Negate a numeric component to sort that component descending while sorting a following name ascending."
+      },
+      {
+        "id": "ruby-classes-and-state",
+        "title": "Model a reusable object",
+        "level": "advanced",
+        "minutes": 20,
+        "explanation": "Classes group behavior with an object’s state. initialize sets up a new instance when .new is called. An instance variable begins with @ and belongs to that instance; methods can read or update it. Keeping state on objects avoids sharing unrelated values by accident."
+      },
+      {
+        "id": "ruby-reduce-and-assertions",
+        "title": "Check aggregate methods",
+        "level": "advanced",
+        "minutes": 22,
+        "explanation": "reduce (also called inject) combines all items into one result. Give it an explicit initial value to handle empty collections. Ruby’s raise can signal a failed standalone assertion when an expected result differs; in a real project a test framework such as Minitest offers richer checks."
+      }
+    ],
+    "capstone": {
+      "title": "Receipt summary",
+      "description": "Implement Receipt#summary, a method that accepts no arguments and reports the @lines supplied to initialize. Each line is [item_name, unit_price_cents_as_text, quantity_as_integer]. Parse prices with Integer(text, 10); ignore lines with malformed or negative prices or nonpositive quantities. Combine quantities across repeated names, sum price times quantity, and sort names alphabetically. Return \"No valid items\" for zero valid lines. Otherwise return exactly \"Total: N cents | Items: name=qty, name=qty\". Run in Ruby locally, using puts Receipt.new(lines).summary for each case."
+    }
+  }
+]

@@ -51,3 +51,18 @@ jobs:
               print(result,file=f)
               print("\nThis compares a local course-progress calculation, not webpage load time or a full Rust rewrite.",file=f)
           PY
+
+      - name: Compile browser Rust WebAssembly core
+        run: |
+          rustup target add wasm32-unknown-unknown
+          rustc --edition=2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=z -C panic=abort experiments/rust-benchmark/preview.rs -o "$RUNNER_TEMP/meta-rust-bench/engine.wasm"
+          node experiments/rust-benchmark/preview-test.cjs "$RUNNER_TEMP/meta-rust-bench/engine.wasm" "$RUNNER_TEMP/meta-rust-bench/fixture.tsv" "$RUNNER_TEMP/meta-rust-bench/expected.tsv"
+          node experiments/rust-benchmark/preview-data.cjs "$RUNNER_TEMP/meta-rust-bench/courses.json"
+          diff -u public/rust-preview/courses.json "$RUNNER_TEMP/meta-rust-bench/courses.json"
+      - name: Upload verified browser engine
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-preview-engine
+          path: ${{ runner.temp }}/meta-rust-bench/engine.wasm
+          if-no-files-found: error
+          retention-days: 7

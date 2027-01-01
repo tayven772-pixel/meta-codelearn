@@ -15,3 +15,15 @@ node experiments/rust-benchmark/node.cjs bench
 ```
 
 The branch-specific CI workflow prints CPU, tool versions and memory, checks output identity, hashes, and median ratio. Results are synthetic CPU microbenchmark evidence only. The current site computes this progress in browser JavaScript, so comparing native Rust with server-side Node does not prove an advantage in browser WebAssembly or measured Vercel page load. No paid runtime, secrets, user data, or production merge is required.
+
+## Clickable web preview
+
+The static prototype at `public/rust-preview/index.html` uses actual course titles, lessons and descriptions. Browser progress, next lesson and tier recommendations are returned by the Rust WASM exports; sample progress is intentionally ephemeral, and no production authentication/API is involved. Compile with:
+
+```sh
+rustup target add wasm32-unknown-unknown
+rustc --edition=2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=z -C panic=abort experiments/rust-benchmark/preview.rs -o public/rust-preview/engine.wasm
+python3 -m http.server -d public 8080
+```
+
+Open http://localhost:8080/rust-preview/. The branch workflow checks browser WASM against all 768 TypeScript rows, validates catalog freshness, and uploads just the verified `engine.wasm`. The source does not claim that browser WASM is faster than JavaScript: the native benchmark and interactive demonstration are distinct experiments.
